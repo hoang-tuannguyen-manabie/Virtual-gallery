@@ -139,7 +139,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
               top: Math.max(hoverInfo.screenY - 8, 70),
             }}
           >
-            <div className="rounded-xl border border-white/15 bg-slate-950/90 px-3.5 py-2 shadow-2xl backdrop-blur-md">
+            <div className="rounded-xl border border-[#227CFF]/35 bg-[#08143A]/92 px-3.5 py-2 shadow-2xl backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <span
                   className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
@@ -148,14 +148,14 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
                 >
                   {EXHIBIT_TYPE_META[hoverInfo.exhibit.type].shortLabel}
                 </span>
-                <span className="text-xs text-slate-300">
+                <span className="text-xs text-[#C2F5FF]">
                   {hoverInfo.exhibit.studentName}
                 </span>
               </div>
-              <p className="mt-1 max-w-[240px] truncate text-sm font-semibold text-white">
+              <p className="mt-1 max-w-[240px] truncate font-display text-sm font-bold text-white">
                 {hoverInfo.exhibit.title}
               </p>
-              <p className="text-[11px] text-amber-300/90">
+              <p className="text-[11px] font-medium text-[#08DEAA]">
                 Bấm để mở & trải nghiệm
               </p>
             </div>

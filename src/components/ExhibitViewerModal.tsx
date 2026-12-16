@@ -36,15 +36,41 @@ export function ExhibitViewerModal({
   onLiked,
   onCommentAdded,
 }: ExhibitViewerModalProps) {
+  if (!exhibit) return null;
+  return (
+    <ExhibitViewerBody
+      key={exhibit.id}
+      exhibit={exhibit}
+      roomCode={roomCode}
+      onClose={onClose}
+      onLiked={onLiked}
+      onCommentAdded={onCommentAdded}
+    />
+  );
+}
+
+function ExhibitViewerBody({
+  exhibit,
+  roomCode,
+  onClose,
+  onLiked,
+  onCommentAdded,
+}: {
+  exhibit: Exhibit;
+  roomCode: string;
+  onClose: () => void;
+  onLiked: (exhibitId: string, newLikes: number) => void;
+  onCommentAdded: (exhibitId: string) => void;
+}) {
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
   const [reloadSeed, setReloadSeed] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [showFiles, setShowFiles] = useState(false);
 
-  const [likes, setLikes] = useState(0);
+  const [likes, setLikes] = useState(exhibit.likes);
   const [liking, setLiking] = useState(false);
   const [comments, setComments] = useState<ExhibitComment[]>([]);
-  const [loadingComments, setLoadingComments] = useState(false);
+  const [loadingComments, setLoadingComments] = useState(true);
   const [authorName, setAuthorName] = useState("");
   const [message, setMessage] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
@@ -52,15 +78,7 @@ export function ExhibitViewerModal({
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!exhibit) return;
-    setLikes(exhibit.likes);
-    setZoom(1);
-    setViewport("desktop");
-    setShowFiles(false);
-    setReloadSeed((s) => s + 1);
-
     let active = true;
-    setLoadingComments(true);
     fetch(`/api/rooms/${roomCode}/exhibits/${exhibit.id}/comments`)
       .then((r) => r.json())
       .then((data) => {
@@ -76,9 +94,7 @@ export function ExhibitViewerModal({
     return () => {
       active = false;
     };
-  }, [exhibit, roomCode]);
-
-  if (!exhibit) return null;
+  }, [exhibit.id, roomCode]);
 
   const isWeb = exhibit.type !== "digital-art";
   const webSrc =
@@ -147,15 +163,15 @@ export function ExhibitViewerModal({
         : "100%";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 sm:p-5 backdrop-blur-md">
-      <div className="relative flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl lg:flex-row">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08143A]/80 p-2 backdrop-blur-md sm:p-5">
+      <div className="relative flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-[#227CFF]/35 bg-[#08143A] shadow-2xl lg:flex-row">
         {/* Left: Interactive Stage */}
         <div
           ref={stageRef}
-          className="flex min-h-[45%] flex-1 flex-col bg-[#050811] lg:min-h-full"
+          className="flex min-h-[45%] flex-1 flex-col bg-[#050C24] lg:min-h-full"
         >
           {/* Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-slate-900/90 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0A2777]/45 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
@@ -229,7 +245,7 @@ export function ExhibitViewerModal({
                     href={webSrc}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#227CFF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#08DEAA] hover:text-[#08143A]"
                   >
                     Mở tab mới
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -347,16 +363,16 @@ export function ExhibitViewerModal({
           </div>
         </div>
 
-        {/* Right: Info & Comments Sidebar */}
-        <div className="flex w-full shrink-0 flex-col border-t border-white/10 bg-slate-900 lg:w-88 lg:border-l lg:border-t-0">
+                {/* Right: Info & Comments Sidebar */}
+        <div className="flex w-full shrink-0 flex-col border-t border-white/10 bg-[#08143A] lg:w-88 lg:border-l lg:border-t-0">
           <div className="flex items-start justify-between border-b border-white/10 p-4">
             <div>
               <h2 className="font-display text-lg font-bold text-white">
                 {exhibit.title}
               </h2>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs text-[#C2F5FF]/85">
                 Tác giả:{" "}
-                <span className="font-semibold text-amber-300">
+                <span className="font-semibold text-[#FFE565]">
                   {exhibit.studentName}
                 </span>{" "}
                 • Lớp {exhibit.studentClass}
@@ -364,7 +380,7 @@ export function ExhibitViewerModal({
             </div>
             <button
               onClick={onClose}
-              className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:block"
+              className="hidden rounded-lg p-1.5 text-[#C2F5FF]/70 hover:bg-white/10 hover:text-white lg:block"
               aria-label="Đóng"
             >
               <X className="h-5 w-5" />
@@ -372,7 +388,7 @@ export function ExhibitViewerModal({
           </div>
 
           <div className="border-b border-white/10 p-4">
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-[#DEFEFF]/85">
               {exhibit.description || "Không có mô tả thêm cho tác phẩm này."}
             </p>
 
@@ -380,13 +396,13 @@ export function ExhibitViewerModal({
               <button
                 onClick={handleLike}
                 disabled={liking}
-                className="inline-flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#FFE565]/40 bg-[#FFE565]/15 px-3.5 py-2 text-xs font-semibold text-[#FFE565] transition hover:bg-[#FFE565]/25"
               >
-                <Heart className="h-4 w-4 fill-rose-400 text-rose-400" />
+                <Heart className="h-4 w-4 fill-[#FFE565] text-[#FFE565]" />
                 Thích ({likes})
               </button>
-              <div className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <MessageCircle className="h-4 w-4" />
+              <div className="inline-flex items-center gap-1.5 text-xs text-[#C2F5FF]/75">
+                <MessageCircle className="h-4 w-4 text-[#08DEAA]" />
                 {comments.length} nhận xét
               </div>
             </div>
@@ -395,26 +411,26 @@ export function ExhibitViewerModal({
           {/* Comments List */}
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {loadingComments ? (
-              <p className="text-xs text-slate-500">Đang tải nhận xét...</p>
+              <p className="text-xs text-[#C2F5FF]/60">Đang tải nhận xét...</p>
             ) : comments.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#C2F5FF]/60">
                 Chưa có nhận xét nào. Hãy để lại lời khen hoặc góp ý cho tác giả!
               </p>
             ) : (
               comments.map((c) => (
                 <div
                   key={c.id}
-                  className="rounded-xl border border-white/10 bg-slate-950/60 p-3"
+                  className="rounded-xl border border-[#227CFF]/25 bg-[#0A2777]/35 p-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-amber-300">
+                    <span className="text-xs font-semibold text-[#08DEAA]">
                       {c.authorName}
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[10px] text-[#C2F5FF]/60">
                       {new Date(c.createdAt).toLocaleDateString("vi-VN")}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  <p className="mt-1 text-xs leading-relaxed text-white/90">
                     {c.message}
                   </p>
                 </div>
@@ -425,14 +441,14 @@ export function ExhibitViewerModal({
           {/* Add comment */}
           <form
             onSubmit={handleSendComment}
-            className="space-y-2 border-t border-white/10 bg-slate-950/60 p-3"
+            className="space-y-2 border-t border-white/10 bg-[#050C24] p-3"
           >
             <input
               type="text"
               value={authorName}
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="Tên của bạn (GV / Bạn học)"
-              className="w-full rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-lg border border-[#227CFF]/30 bg-[#08143A] px-3 py-1.5 text-xs text-white placeholder-[#C2F5FF]/40 focus:border-[#08DEAA] focus:outline-none"
             />
             <div className="flex gap-2">
               <input
@@ -441,12 +457,12 @@ export function ExhibitViewerModal({
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Viết nhận xét cho tác phẩm..."
-                className="flex-1 rounded-lg border border-white/10 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="flex-1 rounded-lg border border-[#227CFF]/30 bg-[#08143A] px-3 py-1.5 text-xs text-white placeholder-[#C2F5FF]/40 focus:border-[#08DEAA] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={sendingComment || !message.trim()}
-                className="rounded-lg bg-amber-400 p-2 text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                className="rounded-lg bg-[#227CFF] p-2 text-white hover:bg-[#08DEAA] hover:text-[#08143A] disabled:opacity-50"
                 title="Gửi nhận xét"
               >
                 <Send className="h-4 w-4" />

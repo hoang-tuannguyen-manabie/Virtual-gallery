@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { createRoom, listRooms } from "@/lib/gallery-repo";
-import { RoomTheme } from "@/lib/types";
+import { isValidRoomTheme } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const VALID_THEMES = new Set<RoomTheme>(["modern", "cyberpunk", "classic"]);
 
 export async function GET() {
   try {
@@ -26,14 +24,14 @@ export async function POST(req: Request) {
       title?: string;
       teacherName?: string;
       description?: string;
-      theme?: RoomTheme;
+      theme?: unknown;
       pin?: string;
     };
 
     const title = body.title?.trim() ?? "";
     const teacherName = body.teacherName?.trim() ?? "";
     const description = body.description?.trim() ?? "";
-    const theme = body.theme && VALID_THEMES.has(body.theme) ? body.theme : "modern";
+    const theme = isValidRoomTheme(body.theme) ? body.theme : "manabie-signal";
     const pin = body.pin?.trim() ?? "";
 
     if (title.length < 2) {

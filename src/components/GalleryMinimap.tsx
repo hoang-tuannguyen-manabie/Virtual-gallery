@@ -1,12 +1,18 @@
 "use client";
 
 import { useMemo } from "react";
-import { EXHIBIT_TYPE_META, Exhibit } from "@/lib/types";
+import {
+  EXHIBIT_TYPE_META,
+  Exhibit,
+  RoomTheme,
+  getRoomThemeMeta,
+} from "@/lib/types";
 import { computeHallLayout } from "@/lib/three/layout";
 import { VisitorPose } from "@/lib/three/GalleryEngine";
 
 interface GalleryMinimapProps {
   exhibits: Exhibit[];
+  theme: RoomTheme;
   pose: VisitorPose;
   selectedId?: string | null;
   onSelectPlacement: (exhibitId: string) => void;
@@ -14,14 +20,19 @@ interface GalleryMinimapProps {
 
 export function GalleryMinimap({
   exhibits,
+  theme,
   pose,
   selectedId,
   onSelectPlacement,
 }: GalleryMinimapProps) {
   const layout = useMemo(() => computeHallLayout(exhibits), [exhibits]);
+  const themeMeta = getRoomThemeMeta(theme);
 
   const mapW = 148;
-  const mapH = Math.min(200, Math.max(136, Math.round(mapW * (layout.length / layout.width))));
+  const mapH = Math.min(
+    200,
+    Math.max(136, Math.round(mapW * (layout.length / layout.width)))
+  );
   const scaleX = (mapW - 20) / layout.width;
   const scaleZ = (mapH - 20) / layout.length;
 
@@ -33,18 +44,18 @@ export function GalleryMinimap({
   const angleDeg = (-pose.yaw * 180) / Math.PI;
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-slate-950/75 p-2.5 shadow-2xl backdrop-blur-md">
+    <div className="rounded-2xl border border-[#227CFF]/30 bg-[#08143A]/85 p-2.5 shadow-2xl backdrop-blur-md">
       <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C2F5FF]">
           Bản đồ phòng
         </span>
-        <span className="text-[10px] text-slate-500">{exhibits.length} mục</span>
+        <span className="text-[10px] text-[#08DEAA]">{exhibits.length} mục</span>
       </div>
       <svg
         width={mapW}
         height={mapH}
         viewBox={`0 0 ${mapW} ${mapH}`}
-        className="rounded-xl bg-slate-900/90 border border-white/10"
+        className="rounded-xl border border-[#227CFF]/25 bg-[#0A2777]/45"
       >
         {/* Room floor outline */}
         <rect
@@ -53,8 +64,9 @@ export function GalleryMinimap({
           width={mapW - 20}
           height={mapH - 20}
           rx={4}
-          fill="#0f172a"
-          stroke="#334155"
+          fill="#08143A"
+          stroke="#227CFF"
+          strokeOpacity={0.5}
           strokeWidth={1.5}
         />
 
@@ -67,11 +79,28 @@ export function GalleryMinimap({
             width={8}
             height={16}
             rx={2}
-            fill="#1e293b"
-            stroke="#475569"
+            fill="#0A2777"
+            stroke="#227CFF"
+            strokeOpacity={0.45}
             strokeWidth={0.8}
           />
         ))}
+
+        {/* Mascot Mana markers (Growth Pulse) when theme has mascots */}
+        {themeMeta.hasMascots &&
+          layout.mascots.map((m) => (
+            <g key={m.id}>
+              <title>{`Mana: ${m.greeting}`}</title>
+              <circle
+                cx={toMapX(m.x)}
+                cy={toMapY(m.z)}
+                r={3.2}
+                fill="#08DEAA"
+                stroke="#08143A"
+                strokeWidth={1}
+              />
+            </g>
+          ))}
 
         {/* Exhibit markers */}
         {layout.placements.map((p) => {
@@ -91,7 +120,7 @@ export function GalleryMinimap({
                 cy={cy}
                 r={active ? 6 : 4.2}
                 fill={color}
-                stroke={active ? "#ffffff" : "#090d16"}
+                stroke={active ? "#ffffff" : "#08143A"}
                 strokeWidth={active ? 1.8 : 1}
               />
             </g>
@@ -102,9 +131,9 @@ export function GalleryMinimap({
         <g transform={`translate(${vx}, ${vy}) rotate(${angleDeg})`}>
           <path
             d="M0,0 L-10,-20 A22,22 0 0,1 10,-20 Z"
-            fill="rgba(251, 191, 36, 0.25)"
+            fill="rgba(255, 229, 101, 0.28)"
           />
-          <circle r={4.5} fill="#fbbf24" stroke="#090d16" strokeWidth={1.5} />
+          <circle r={4.5} fill="#FFE565" stroke="#227CFF" strokeWidth={1.5} />
           <path d="M0,-7 L3,-2 L-3,-2 Z" fill="#ffffff" />
         </g>
       </svg>

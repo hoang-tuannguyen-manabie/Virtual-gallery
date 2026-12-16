@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import { Exhibit, RoomTheme } from "../types";
+import { Exhibit, ROOM_THEMES, RoomTheme, getRoomThemeMeta } from "../types";
 import { computeHallLayout, ExhibitPlacement, HallDimensions } from "./layout";
 import {
   createBannerTexture,
+  createFloorSignalDecalTexture,
   createFloorTexture,
+  createMascotTagTexture,
   createPlaqueTexture,
   createWallTexture,
   createWebPreviewTexture,
@@ -41,6 +43,39 @@ interface ExhibitMeshEntry {
   glowMesh: THREE.Mesh;
 }
 
+interface MascotAnimEntry {
+  sprite: THREE.Mesh;
+  ring: THREE.Mesh;
+  baseY: number;
+  phase: number;
+  x: number;
+  z: number;
+}
+
+const MASCOT_SPRITES: Record<string, string[]> = {
+  "manabie-signal": [
+    "/brand/mana-wave.png",
+    "/brand/mana-explore.png",
+    "/brand/mana-cheer.png",
+    "/brand/mana-happy.png",
+    "/brand/mana-walk.png",
+  ],
+  "manabie-spark": [
+    "/brand/mana-cheer.png",
+    "/brand/mana-happy.png",
+    "/brand/mana-smile.png",
+    "/brand/mana-wave.png",
+    "/brand/mana-curious.png",
+  ],
+  "manabie-groves": [
+    "/brand/mana-explore.png",
+    "/brand/mana-walk.png",
+    "/brand/mana-curious.png",
+    "/brand/mana-wave.png",
+    "/brand/mana-happy.png",
+  ],
+};
+
 export class GalleryEngine {
   private container: HTMLElement;
   private callbacks: GalleryEngineCallbacks;
@@ -54,6 +89,7 @@ export class GalleryEngine {
   private exhibitsGroup = new THREE.Group();
   private disposables: { dispose: () => void }[] = [];
   private exhibitEntries: ExhibitMeshEntry[] = [];
+  private mascotAnimEntries: MascotAnimEntry[] = [];
   private hitMeshes: THREE.Object3D[] = [];
   private floorMesh: THREE.Mesh | null = null;
   private targetRing: THREE.Mesh | null = null;
@@ -279,22 +315,31 @@ export class GalleryEngine {
     this.clearGroup(this.exhibitsGroup);
     this.disposeTracked();
     this.exhibitEntries = [];
+    this.mascotAnimEntries = [];
     this.hitMeshes = [];
     this.floorMesh = null;
 
     const { width, length, height, placements, benches } = this.layout;
     const halfW = width / 2;
     const halfL = length / 2;
+    const themeMeta = getRoomThemeMeta(this.theme);
+    const isBrand = themeMeta.isBrandTheme;
 
     // Background & atmospheric fog
     const bgHex =
-      this.theme === "cyberpunk"
-        ? 0x060913
-        : this.theme === "classic"
-          ? 0x0e1d19
-          : 0x161922;
+      this.theme === "manabie-signal"
+        ? 0xdefeff
+        : this.theme === "manabie-spark"
+          ? 0xfffee6
+          : this.theme === "manabie-groves"
+            ? 0xe6fff8
+            : this.theme === "cyberpunk"
+              ? 0x060913
+              : this.theme === "classic"
+                ? 0x0e1d19
+                : 0x161922;
     this.scene.background = new THREE.Color(bgHex);
-    this.scene.fog = new THREE.FogExp2(bgHex, 0.014);
+    this.scene.fog = new THREE.FogExp2(bgHex, isBrand ? 0.0085 : 0.014);
 
     // Lighting setup
     const ambientColor =
@@ -303,14 +348,19 @@ export class GalleryEngine {
         : this.theme === "classic"
           ? 0xfef3c7
           : 0xffffff;
-    const ambientIntensity = this.theme === "cyberpunk" ? 0.65 : 0.85;
+    const ambientIntensity =
+      this.theme === "cyberpunk" ? 0.65 : isBrand ? 1.05 : 0.85;
     const ambient = new THREE.AmbientLight(ambientColor, ambientIntensity);
     this.roomGroup.add(ambient);
 
     const hemi = new THREE.HemisphereLight(
-      this.theme === "cyberpunk" ? 0x38bdf8 : 0xfffbeb,
-      this.theme === "cyberpunk" ? 0x312e81 : 0x475569,
-      0.55
+      this.theme === "cyberpunk" ? 0x38bdf8 : 0xffffff,
+      this.theme === "cyberpunk"
+        ? 0x312e81
+        : isBrand
+          ? 0xc2f5ff
+          : 0x475569,
+      isBrand ? 0.72 : 0.55
     );
     this.roomGroup.add(hemi);
 
@@ -321,11 +371,13 @@ export class GalleryEngine {
       const pLight = new THREE.PointLight(
         this.theme === "cyberpunk"
           ? i % 2 === 0
-            ? 0x22d3ee
-            : 0xc084fc
-          : 0xfff4e0,
-        this.theme === "cyberpunk" ? 18 : 22,
-        24,
+            ? 0x227cff
+            : 0x08deaa
+          : this.theme === "manabie-spark"
+            ? 0xfffac2
+            : 0xffffff,
+        this.theme === "cyberpunk" ? 18 : isBrand ? 26 : 22,
+        26,
         1.5
       );
       pLight.position.set(0, height - 0.55, lz);
@@ -338,9 +390,17 @@ export class GalleryEngine {
           color:
             this.theme === "cyberpunk"
               ? i % 2 === 0
-                ? 0x22d3ee
-                : 0xa855f7
-              : 0xfff8e7,
+                ? 0x227cff
+                : 0x08deaa
+              : this.theme === "manabie-signal"
+                ? i % 2 === 0
+                  ? 0xc2f5ff
+                  : 0xffffff
+                : this.theme === "manabie-spark"
+                  ? 0xfffee6
+                  : this.theme === "manabie-groves"
+                    ? 0xe6fff8
+                    : 0xfff8e7,
         })
       );
       const bar = new THREE.Mesh(barGeo, barMat);
@@ -355,8 +415,8 @@ export class GalleryEngine {
     const floorMat = this.track(
       new THREE.MeshStandardMaterial({
         map: floorTex,
-        roughness: this.theme === "cyberpunk" ? 0.28 : 0.62,
-        metalness: this.theme === "cyberpunk" ? 0.35 : 0.05,
+        roughness: this.theme === "cyberpunk" ? 0.28 : isBrand ? 0.48 : 0.62,
+        metalness: this.theme === "cyberpunk" ? 0.35 : 0.04,
       })
     );
     const floor = new THREE.Mesh(floorGeo, floorMat);
@@ -365,16 +425,39 @@ export class GalleryEngine {
     this.roomGroup.add(floor);
     this.floorMesh = floor;
 
+    // Central Signal Ring floor emblem for Manabie Brand rooms
+    if (isBrand) {
+      const decalTex = this.track(createFloorSignalDecalTexture(this.theme));
+      const decalGeo = this.track(new THREE.PlaneGeometry(6.8, 6.8));
+      const decalMat = this.track(
+        new THREE.MeshBasicMaterial({
+          map: decalTex,
+          transparent: true,
+          depthWrite: false,
+        })
+      );
+      const decal = new THREE.Mesh(decalGeo, decalMat);
+      decal.rotation.x = -Math.PI / 2;
+      decal.position.set(0, 0.012, 0);
+      this.roomGroup.add(decal);
+    }
+
     // Ceiling
     const ceilingGeo = this.track(new THREE.PlaneGeometry(width, length));
     const ceilingMat = this.track(
       new THREE.MeshStandardMaterial({
         color:
-          this.theme === "cyberpunk"
-            ? 0x070a14
-            : this.theme === "classic"
-              ? 0x10211d
-              : 0xd6d3cb,
+          this.theme === "manabie-signal"
+            ? 0xffffff
+            : this.theme === "manabie-spark"
+              ? 0xfffee6
+              : this.theme === "manabie-groves"
+                ? 0xf9f9f9
+                : this.theme === "cyberpunk"
+                  ? 0x070a14
+                  : this.theme === "classic"
+                    ? 0x10211d
+                    : 0xd6d3cb,
         roughness: 0.9,
       })
     );
@@ -395,11 +478,17 @@ export class GalleryEngine {
     const endWallMat = this.track(
       new THREE.MeshStandardMaterial({
         color:
-          this.theme === "cyberpunk"
-            ? 0x0d1326
-            : this.theme === "classic"
-              ? 0x142b26
-              : 0xe3dfd6,
+          this.theme === "manabie-signal"
+            ? 0xdefeff
+            : this.theme === "manabie-spark"
+              ? 0xfffee6
+              : this.theme === "manabie-groves"
+                ? 0xe6fff8
+                : this.theme === "cyberpunk"
+                  ? 0x0d1326
+                  : this.theme === "classic"
+                    ? 0x142b26
+                    : 0xe3dfd6,
         roughness: 0.85,
       })
     );
@@ -431,17 +520,23 @@ export class GalleryEngine {
     frontWall.rotation.y = Math.PI;
     this.roomGroup.add(frontWall);
 
-    // Trim / Neon accent strips along walls
+    // Trim / Signal accent strips along walls
     const trimColor =
-      this.theme === "cyberpunk"
-        ? 0x22d3ee
-        : this.theme === "classic"
-          ? 0xb8933c
-          : 0x334155;
+      this.theme === "manabie-signal"
+        ? 0x227cff
+        : this.theme === "manabie-spark"
+          ? 0x0a2777
+          : this.theme === "manabie-groves"
+            ? 0x04422f
+            : this.theme === "cyberpunk"
+              ? 0x227cff
+              : this.theme === "classic"
+                ? 0xb8933c
+                : 0x334155;
     const trimMat = this.track(
       this.theme === "cyberpunk"
         ? new THREE.MeshBasicMaterial({ color: trimColor })
-        : new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.4, metalness: 0.3 })
+        : new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.4, metalness: 0.25 })
     );
     const sideBaseGeo = this.track(new THREE.BoxGeometry(0.08, 0.14, length));
     const leftBase = new THREE.Mesh(sideBaseGeo, trimMat);
@@ -450,7 +545,7 @@ export class GalleryEngine {
     rightBase.position.set(halfW - 0.04, 0.07, 0);
     this.roomGroup.add(leftBase, rightBase);
 
-    // Room Title Banner on Back Wall (upper header) & Front Entrance Wall
+    // Room Title Banner on Back Wall & Front Entrance Wall
     const bannerTex = this.track(
       createBannerTexture(this.roomTitle, this.teacherName, this.roomCode, this.theme)
     );
@@ -471,16 +566,30 @@ export class GalleryEngine {
     const benchTopMat = this.track(
       new THREE.MeshStandardMaterial({
         color:
-          this.theme === "cyberpunk"
-            ? 0x1e293b
-            : this.theme === "classic"
-              ? 0x3e2214
-              : 0xd6cfc2,
+          this.theme === "manabie-signal"
+            ? 0xffffff
+            : this.theme === "manabie-spark"
+              ? 0xfffac2
+              : this.theme === "manabie-groves"
+                ? 0xc6f7e8
+                : this.theme === "cyberpunk"
+                  ? 0x1e293b
+                  : this.theme === "classic"
+                    ? 0x3e2214
+                    : 0xd6cfc2,
         roughness: 0.45,
       })
     );
     const benchLegMat = this.track(
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+      new THREE.MeshStandardMaterial({
+        color: isBrand
+          ? this.theme === "manabie-groves"
+            ? 0x04422f
+            : 0x0a2777
+          : 0x1e293b,
+        metalness: 0.55,
+        roughness: 0.35,
+      })
     );
     const benchTopGeo = this.track(new THREE.BoxGeometry(1.1, 0.1, 2.5));
     const benchLegGeo = this.track(new THREE.BoxGeometry(0.85, 0.42, 0.18));
@@ -500,10 +609,140 @@ export class GalleryEngine {
       this.roomGroup.add(benchGroup);
     }
 
+    // Build Animated Mana Mascots for Manabie Brand rooms
+    if (themeMeta.hasMascots) {
+      this.buildMascotKiosks();
+    }
+
     // Build Exhibits
     for (const placement of placements) {
       this.buildExhibitMesh(placement);
     }
+  }
+
+  private buildMascotKiosks(): void {
+    const sprites = MASCOT_SPRITES[this.theme] ?? MASCOT_SPRITES["manabie-signal"];
+
+    const pedestalColor =
+      this.theme === "manabie-spark"
+        ? 0xfffee6
+        : this.theme === "manabie-groves"
+          ? 0xe6fff8
+          : 0xffffff;
+    const capColor =
+      this.theme === "manabie-spark"
+        ? 0xffe565
+        : this.theme === "manabie-groves"
+          ? 0x04422f
+          : 0x227cff;
+    const ringColor =
+      this.theme === "manabie-spark" ? 0x227cff : 0x08deaa;
+
+    const pedGeo = this.track(new THREE.CylinderGeometry(0.46, 0.52, 0.44, 32));
+    const capGeo = this.track(new THREE.CylinderGeometry(0.48, 0.48, 0.05, 32));
+    const ringGeo = this.track(new THREE.TorusGeometry(0.56, 0.025, 12, 48));
+    ringGeo.rotateX(Math.PI / 2);
+    const groundRingGeo = this.track(new THREE.RingGeometry(0.56, 0.64, 36));
+    groundRingGeo.rotateX(-Math.PI / 2);
+
+    const pedMat = this.track(
+      new THREE.MeshStandardMaterial({ color: pedestalColor, roughness: 0.35 })
+    );
+    const capMat = this.track(
+      new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.3, metalness: 0.15 })
+    );
+    const groundRingMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: ringColor,
+        transparent: true,
+        opacity: 0.55,
+      })
+    );
+    const spriteGeo = this.track(new THREE.PlaneGeometry(1.36, 1.36));
+    const tagGeo = this.track(new THREE.PlaneGeometry(0.96, 0.24));
+
+    this.layout.mascots.forEach((m, idx) => {
+      const kiosk = new THREE.Group();
+      kiosk.position.set(m.x, 0, m.z);
+
+      const pedestal = new THREE.Mesh(pedGeo, pedMat);
+      pedestal.position.y = 0.22;
+      pedestal.castShadow = true;
+      pedestal.receiveShadow = true;
+      kiosk.add(pedestal);
+
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.y = 0.46;
+      kiosk.add(cap);
+
+      const groundRing = new THREE.Mesh(groundRingGeo, groundRingMat);
+      groundRing.position.y = 0.015;
+      kiosk.add(groundRing);
+
+      const haloMat = this.track(
+        new THREE.MeshBasicMaterial({
+          color: ringColor,
+          transparent: true,
+          opacity: 0.88,
+        })
+      );
+      const haloRing = new THREE.Mesh(ringGeo, haloMat);
+      haloRing.position.y = 0.52;
+      kiosk.add(haloRing);
+
+      // Greeting plaque facing the central aisle
+      const tagTex = this.track(createMascotTagTexture(m.greeting, this.theme));
+      const tagMat = this.track(
+        new THREE.MeshBasicMaterial({ map: tagTex, transparent: true })
+      );
+      const tag = new THREE.Mesh(tagGeo, tagMat);
+      tag.position.set(0, 0.26, m.z > 0 ? -0.54 : 0.54);
+      tag.rotation.y = Math.atan2(-m.x, m.z > 0 ? -2 : 2);
+      kiosk.add(tag);
+
+      // Mana Mascot Sprite Plane
+      const spriteMat = this.track(
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          alphaTest: 0.08,
+          side: THREE.DoubleSide,
+          opacity: 0,
+        })
+      );
+      const sprite = new THREE.Mesh(spriteGeo, spriteMat);
+      sprite.position.y = 1.22;
+      kiosk.add(sprite);
+
+      const url = sprites[m.spriteIndex % sprites.length];
+      this.textureLoader.load(
+        url,
+        (tex) => {
+          if (this.disposed) {
+            tex.dispose();
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          this.track(tex);
+          spriteMat.map = tex;
+          spriteMat.opacity = 1;
+          spriteMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // ignore load error
+        }
+      );
+
+      this.roomGroup.add(kiosk);
+      this.mascotAnimEntries.push({
+        sprite,
+        ring: haloRing,
+        baseY: 1.22,
+        phase: idx * 1.45,
+        x: m.x,
+        z: m.z,
+      });
+    });
   }
 
   private buildExhibitMesh(placement: ExhibitPlacement): void {
@@ -516,11 +755,15 @@ export class GalleryEngine {
     const frameH = 1.84;
 
     const frameColor =
-      this.theme === "classic"
-        ? 0xc49b3d
-        : this.theme === "cyberpunk"
-          ? 0x1e293b
-          : 0x1f2937;
+      this.theme === "manabie-signal" || this.theme === "manabie-spark"
+        ? 0x0a2777
+        : this.theme === "manabie-groves"
+          ? 0x04422f
+          : this.theme === "classic"
+            ? 0xc49b3d
+            : this.theme === "cyberpunk"
+              ? 0x1e293b
+              : 0x1f2937;
 
     // Outer beveled-look frame
     const frameGeo = this.track(new THREE.BoxGeometry(frameW, frameH, 0.1));
@@ -539,7 +782,7 @@ export class GalleryEngine {
     const matGeo = this.track(new THREE.PlaneGeometry(2.54, 1.62));
     const matMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: this.theme === "cyberpunk" ? 0x090d1a : 0xf8fafc,
+        color: this.theme === "cyberpunk" ? 0x090d1a : 0xffffff,
         roughness: 0.9,
       })
     );
@@ -550,11 +793,15 @@ export class GalleryEngine {
     // Glow border (shown on hover)
     const glowGeo = this.track(new THREE.BoxGeometry(frameW + 0.14, frameH + 0.14, 0.04));
     const glowColor =
-      this.theme === "cyberpunk"
-        ? 0x22d3ee
-        : this.theme === "classic"
-          ? 0xfacc15
-          : 0xf59e0b;
+      this.theme === "manabie-signal" || this.theme === "manabie-groves"
+        ? 0x08deaa
+        : this.theme === "manabie-spark"
+          ? 0xffe565
+          : this.theme === "cyberpunk"
+            ? 0x227cff
+            : this.theme === "classic"
+              ? 0xffe565
+              : 0x227cff;
     const glowMat = this.track(
       new THREE.MeshBasicMaterial({
         color: glowColor,
@@ -889,6 +1136,22 @@ export class GalleryEngine {
       }
     }
 
+    // Mascot pedestal push-out collision for Manabie Brand rooms
+    if (ROOM_THEMES[this.theme]?.hasMascots) {
+      const minDist = 0.88;
+      for (const m of this.layout.mascots) {
+        const dx = cx - m.x;
+        const dz = cz - m.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.0001 && dist < minDist) {
+          cx = m.x + (dx / dist) * minDist;
+          cz = m.z + (dz / dist) * minDist;
+        } else if (dist <= 0.0001) {
+          cx = m.x + minDist;
+        }
+      }
+    }
+
     return { x: cx, z: cz };
   }
 
@@ -1034,6 +1297,21 @@ export class GalleryEngine {
       mat.opacity = this.targetRingTimer * 0.85;
       const scale = 1 + (1 - this.targetRingTimer) * 0.7;
       this.targetRing.scale.set(scale, scale, scale);
+    }
+
+    // Animate 3D Mana Mascots (gentle float, subtle halo pulse, face camera)
+    if (this.mascotAnimEntries.length > 0) {
+      const elapsed = this.clock.elapsedTime;
+      for (const entry of this.mascotAnimEntries) {
+        entry.sprite.position.y =
+          entry.baseY + Math.sin(elapsed * 2.2 + entry.phase) * 0.065;
+        entry.sprite.rotation.y = Math.atan2(
+          this.camera.position.x - entry.x,
+          this.camera.position.z - entry.z
+        );
+        const haloPulse = 1 + Math.sin(elapsed * 2.8 + entry.phase) * 0.05;
+        entry.ring.scale.set(haloPulse, 1, haloPulse);
+      }
     }
 
     this.updateHover();

@@ -95,23 +95,23 @@ export function TouchController({ onMove, onTurn }: TouchControllerProps) {
             resetJoystick();
           }}
           onLostPointerCapture={() => resetJoystick()}
-          className="relative flex h-32 w-32 touch-none items-center justify-center rounded-full border border-white/25 bg-slate-950/65 shadow-2xl backdrop-blur-md sm:h-36 sm:w-36"
+          className="relative flex h-32 w-32 touch-none items-center justify-center rounded-full border border-[#227CFF]/45 bg-[#08143A]/80 shadow-2xl backdrop-blur-md sm:h-36 sm:w-36"
           aria-label="Cần điều khiển di chuyển"
         >
           {/* Inner guide ring */}
-          <div className="pointer-events-none h-20 w-20 rounded-full border border-dashed border-white/15" />
+          <div className="pointer-events-none h-20 w-20 rounded-full border border-dashed border-[#C2F5FF]/25" />
 
           {/* Cardinal markers */}
-          <span className="pointer-events-none absolute top-2 text-[10px] font-bold text-slate-400">
+          <span className="pointer-events-none absolute top-2 text-[10px] font-bold text-[#C2F5FF]/80">
             ▲
           </span>
-          <span className="pointer-events-none absolute bottom-2 text-[10px] font-bold text-slate-400">
+          <span className="pointer-events-none absolute bottom-2 text-[10px] font-bold text-[#C2F5FF]/80">
             ▼
           </span>
-          <span className="pointer-events-none absolute left-2.5 text-[10px] font-bold text-slate-400">
+          <span className="pointer-events-none absolute left-2.5 text-[10px] font-bold text-[#C2F5FF]/80">
             ◄
           </span>
-          <span className="pointer-events-none absolute right-2.5 text-[10px] font-bold text-slate-400">
+          <span className="pointer-events-none absolute right-2.5 text-[10px] font-bold text-[#C2F5FF]/80">
             ►
           </span>
 
@@ -120,19 +120,19 @@ export function TouchController({ onMove, onTurn }: TouchControllerProps) {
             style={{
               transform: `translate(${knob.x}px, ${knob.y}px)`,
             }}
-            className="pointer-events-none absolute flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-200/80 bg-gradient-to-br from-amber-300 to-amber-500 shadow-lg shadow-amber-500/30 transition-transform duration-75"
+            className="pointer-events-none absolute flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#C2F5FF] bg-gradient-to-br from-[#227CFF] to-[#0A2777] shadow-lg shadow-[#227CFF]/35 transition-transform duration-75"
           >
-            <div className="h-4 w-4 rounded-full bg-white/60" />
+            <div className="h-4 w-4 rounded-full bg-[#08DEAA]" />
           </div>
         </div>
-        <span className="rounded-full bg-slate-950/70 px-2.5 py-0.5 text-[10px] font-semibold text-slate-200 backdrop-blur-sm">
+        <span className="rounded-full bg-[#08143A]/80 px-2.5 py-0.5 text-[10px] font-semibold text-[#DEFEFF] backdrop-blur-sm">
           Di chuyển
         </span>
       </div>
 
       {/* Right: Smooth Turn Left / Turn Right buttons */}
       <div className="pointer-events-auto fixed bottom-20 right-4 z-30 flex flex-col items-center gap-1.5 select-none sm:bottom-52 sm:right-5">
-        <div className="flex items-center gap-2 rounded-full border border-white/20 bg-slate-950/65 p-1.5 shadow-2xl backdrop-blur-md">
+        <div className="flex items-center gap-2 rounded-full border border-[#227CFF]/40 bg-[#08143A]/80 p-1.5 shadow-2xl backdrop-blur-md">
           <button
             type="button"
             onPointerDown={(e) => handleTurnStart(1, e)}
@@ -142,8 +142,8 @@ export function TouchController({ onMove, onTurn }: TouchControllerProps) {
             aria-label="Xoay sang trái"
             className={`flex h-12 w-12 touch-none items-center justify-center rounded-full border transition ${
               activeTurn === 1
-                ? "border-amber-300 bg-amber-400 text-slate-950"
-                : "border-white/15 bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
+                ? "border-[#08DEAA] bg-[#08DEAA] text-[#08143A]"
+                : "border-[#227CFF]/35 bg-[#0A2777]/60 text-white active:bg-[#08DEAA] active:text-[#08143A]"
             }`}
           >
             <RotateCcw className="h-5 w-5" />
@@ -158,14 +158,14 @@ export function TouchController({ onMove, onTurn }: TouchControllerProps) {
             aria-label="Xoay sang phải"
             className={`flex h-12 w-12 touch-none items-center justify-center rounded-full border transition ${
               activeTurn === -1
-                ? "border-amber-300 bg-amber-400 text-slate-950"
-                : "border-white/15 bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
+                ? "border-[#08DEAA] bg-[#08DEAA] text-[#08143A]"
+                : "border-[#227CFF]/35 bg-[#0A2777]/60 text-white active:bg-[#08DEAA] active:text-[#08143A]"
             }`}
           >
             <RotateCw className="h-5 w-5" />
           </button>
         </div>
-        <span className="rounded-full bg-slate-950/70 px-2.5 py-0.5 text-[10px] font-semibold text-slate-200 backdrop-blur-sm">
+        <span className="rounded-full bg-[#08143A]/80 px-2.5 py-0.5 text-[10px] font-semibold text-[#DEFEFF] backdrop-blur-sm">
           Xoay góc nhìn
         </span>
       </div>

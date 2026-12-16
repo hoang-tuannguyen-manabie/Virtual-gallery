@@ -13,7 +13,7 @@ export function getDemoRoomRecord(): GalleryRoomRecord {
     teacherName: "Cô Minh Anh",
     description:
       "Phòng trưng bày mẫu giới thiệu các tác phẩm Web HTML5, dự án ZIP tương tác, liên kết web 3D và tranh vẽ kỹ thuật số của học sinh. Mã PIN giáo viên trải nghiệm: 1234.",
-    theme: "modern",
+    theme: "manabie-signal",
     submissionsOpen: true,
     createdAt: "2026-12-01T08:00:00.000Z",
     isDemo: true,

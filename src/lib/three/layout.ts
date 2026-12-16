@@ -13,12 +13,21 @@ export interface ExhibitPlacement {
   viewYaw: number;
 }
 
+export interface MascotPlacement {
+  id: string;
+  x: number;
+  z: number;
+  spriteIndex: number;
+  greeting: string;
+}
+
 export interface HallDimensions {
   width: number;
   length: number;
   height: number;
   placements: ExhibitPlacement[];
   benches: { x: number; z: number }[];
+  mascots: MascotPlacement[];
 }
 
 export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
@@ -113,11 +122,54 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
     benches.push({ x: 0, z: bz });
   }
 
+  // Place Mana Mascot kiosks at clear greeting & focal positions
+  const mascots: MascotPlacement[] = [
+    {
+      id: "mana-entrance-left",
+      x: -2.6,
+      z: halfL - 3.6,
+      spriteIndex: 0,
+      greeting: "Chào mừng đến Manabie!",
+    },
+    {
+      id: "mana-entrance-right",
+      x: 2.6,
+      z: halfL - 3.6,
+      spriteIndex: 1,
+      greeting: "Bấm vào tranh để xem!",
+    },
+    {
+      id: "mana-back-left",
+      x: -4.75,
+      z: -halfL + 1.85,
+      spriteIndex: 2,
+      greeting: "Cùng khám phá 3D!",
+    },
+    {
+      id: "mana-back-right",
+      x: 4.75,
+      z: -halfL + 1.85,
+      spriteIndex: 3,
+      greeting: "Tác phẩm thật tuyệt!",
+    },
+  ];
+
+  if (length >= 26) {
+    mascots.push({
+      id: "mana-mid-hall",
+      x: -2.4,
+      z: 0,
+      spriteIndex: 4,
+      greeting: "Tiếp tục tham quan nhé!",
+    });
+  }
+
   return {
     width,
     length,
     height,
     placements,
     benches,
+    mascots,
   };
 }

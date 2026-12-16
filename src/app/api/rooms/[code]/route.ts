@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import { getRoomWithExhibits, updateRoom } from "@/lib/gallery-repo";
-import { RoomTheme } from "@/lib/types";
+import { isValidRoomTheme, RoomTheme } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const VALID_THEMES = new Set<RoomTheme>(["modern", "cyberpunk", "classic"]);
 
 export async function GET(
   _req: Request,
@@ -40,7 +38,7 @@ export async function PATCH(
       pin?: string;
       title?: string;
       description?: string;
-      theme?: RoomTheme;
+      theme?: unknown;
       submissionsOpen?: boolean;
     };
 
@@ -52,17 +50,21 @@ export async function PATCH(
       );
     }
 
-    if (body.theme !== undefined && !VALID_THEMES.has(body.theme)) {
-      return NextResponse.json(
-        { error: "Phong cách phòng không hợp lệ." },
-        { status: 400 }
-      );
+    let validTheme: RoomTheme | undefined;
+    if (body.theme !== undefined) {
+      if (!isValidRoomTheme(body.theme)) {
+        return NextResponse.json(
+          { error: "Phong cách phòng không hợp lệ." },
+          { status: 400 }
+        );
+      }
+      validTheme = body.theme;
     }
 
     const result = await updateRoom(code, pin, {
       title: body.title,
       description: body.description,
-      theme: body.theme,
+      theme: validTheme,
       submissionsOpen: body.submissionsOpen,
     });
 
