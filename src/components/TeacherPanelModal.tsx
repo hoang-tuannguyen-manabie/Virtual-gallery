@@ -167,21 +167,21 @@ export function TeacherPanelModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
-      <div className="flex h-full w-full max-w-md flex-col border-l border-white/15 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 p-5">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#0A0F2C]/45 backdrop-blur-sm">
+      <div className="flex h-full w-full max-w-md flex-col border-l border-[#DCE4FF] bg-white text-[#0A0F2C] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#DCE4FF] p-5">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-amber-300" />
+            <ShieldCheck className="h-5 w-5 text-[#395AD2]" />
             <div>
-              <h2 className="font-display text-lg font-bold text-white">
+              <h2 className="font-display text-lg font-bold text-[#0A0F2C]">
                 Quản trị Giáo viên
               </h2>
-              <p className="text-xs text-slate-400">Mã phòng: {room.code}</p>
+              <p className="text-xs text-slate-500">Mã phòng: {room.code}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            className="rounded-xl p-1.5 text-slate-400 hover:bg-[#EEF2FF] hover:text-[#395AD2]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -190,18 +190,18 @@ export function TeacherPanelModal({
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {!unlocked ? (
             <form onSubmit={handleUnlock} className="space-y-4">
-              <div className="rounded-xl border border-white/10 bg-slate-950/60 p-4 text-xs leading-relaxed text-slate-300">
+              <div className="rounded-xl border border-[#DCE4FF] bg-[#F5F7FF] p-4 text-xs leading-relaxed text-slate-600">
                 Nhập mã PIN quản trị đã đặt khi tạo phòng để thay đổi không gian 3D, đóng/mở nộp bài hoặc kiểm duyệt tác phẩm.
                 {room.isDemo && (
-                  <p className="mt-2 font-semibold text-amber-300">
+                  <p className="mt-2 font-bold text-[#395AD2]">
                     Gợi ý phòng mẫu: Mã PIN trải nghiệm là 1234
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                  <KeyRound className="h-3.5 w-3.5" />
+                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#0A0F2C]">
+                  <KeyRound className="h-3.5 w-3.5 text-[#395AD2]" />
                   Mã PIN giáo viên
                 </label>
                 <input
@@ -210,12 +210,12 @@ export function TeacherPanelModal({
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
                   placeholder="Nhập mã PIN..."
-                  className="w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2.5 text-sm text-[#0A0F2C] focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
 
               {error && (
-                <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                   {error}
                 </p>
               )}
@@ -223,7 +223,7 @@ export function TeacherPanelModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-xl bg-amber-400 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+                className="w-full rounded-xl bg-[#395AD2] py-2.5 text-sm font-bold text-white shadow-md shadow-[#395AD2]/25 hover:bg-[#2D4BC0] disabled:opacity-50"
               >
                 {saving ? "Đang xác thực..." : "Mở khóa bảng điều khiển"}
               </button>
@@ -231,30 +231,30 @@ export function TeacherPanelModal({
           ) : (
             <>
               {/* Share Student Submit QR */}
-              <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <div className="rounded-2xl border border-[#DCE4FF] bg-[#F5F7FF] p-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#395AD2]">
                   Link & QR nộp bài cho học sinh
                 </h3>
                 <div className="mt-3 flex items-center gap-3">
                   {qrUrl && (
-                    <div className="shrink-0 rounded-lg bg-white p-1.5">
+                    <div className="shrink-0 rounded-xl border border-[#DCE4FF] bg-white p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={qrUrl} alt="QR nộp bài" className="h-20 w-20" />
                     </div>
                   )}
                   <div className="flex-1 space-y-2">
-                    <p className="text-xs text-slate-300">
+                    <p className="text-xs text-slate-600">
                       Học sinh quét QR hoặc mở link để nộp sản phẩm vào phòng 3D ngay.
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={copySubmitLink}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4FF] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A0F2C] hover:bg-[#EEF2FF]"
                       >
                         {copied ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
                         ) : (
-                          <Copy className="h-3.5 w-3.5" />
+                          <Copy className="h-3.5 w-3.5 text-[#395AD2]" />
                         )}
                         {copied ? "Đã chép link" : "Chép link nộp bài"}
                       </button>
@@ -265,7 +265,7 @@ export function TeacherPanelModal({
                           );
                           setSuccessMsg("Đã chép link trang học sinh (/join)!");
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7D4FF] bg-[#EEF2FF] px-3 py-1.5 text-xs font-bold text-[#395AD2] hover:bg-[#DFE7FF]"
                       >
                         Chép link /join
                       </button>
@@ -275,12 +275,12 @@ export function TeacherPanelModal({
               </div>
 
               {/* Submissions Toggle */}
-              <div className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-950/60 p-3.5">
+              <div className="flex items-center justify-between rounded-xl border border-[#DCE4FF] bg-[#F8FAFF] p-3.5">
                 <div>
-                  <div className="text-sm font-semibold text-white">
+                  <div className="text-sm font-bold text-[#0A0F2C]">
                     Nhận bài từ học sinh
                   </div>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-xs text-slate-500">
                     {submissionsOpen
                       ? "Đang mở: học sinh có thể gửi sản phẩm"
                       : "Đã khóa: chỉ xem, không thể gửi thêm"}
@@ -292,10 +292,10 @@ export function TeacherPanelModal({
                     setSubmissionsOpen(next);
                     void patchRoom({ submissionsOpen: next });
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
                     submissionsOpen
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                      : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                      ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border border-rose-200 bg-rose-50 text-rose-700"
                   }`}
                 >
                   {submissionsOpen ? (
@@ -312,8 +312,8 @@ export function TeacherPanelModal({
 
               {/* Live 3D Theme Switcher */}
               <div>
-                <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <Palette className="h-3.5 w-3.5" />
+                <label className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <Palette className="h-3.5 w-3.5 text-[#395AD2]" />
                   Đổi phong cách kiến trúc 3D trực tiếp
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -327,17 +327,17 @@ export function TeacherPanelModal({
                           setTheme(k);
                           void patchRoom({ theme: k });
                         }}
-                        className={`rounded-xl border p-2.5 text-left text-xs transition ${
+                        className={`rounded-xl border-2 p-2.5 text-left text-xs transition ${
                           active
-                            ? "border-amber-400 bg-amber-400/15 text-white"
-                            : "border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25"
+                            ? "border-[#395AD2] bg-[#EEF2FF] text-[#0A0F2C]"
+                            : "border-[#DCE4FF] bg-[#F8FAFF] text-slate-600 hover:border-[#A6B8FB]"
                         }`}
                       >
                         <div
                           className="mb-1.5 h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: t.accentHex }}
                         />
-                        <div className="font-semibold leading-tight">{t.label}</div>
+                        <div className="font-bold leading-tight">{t.label}</div>
                       </button>
                     );
                   })}
@@ -345,52 +345,52 @@ export function TeacherPanelModal({
               </div>
 
               {/* Room Title & Description */}
-              <div className="space-y-3 rounded-xl border border-white/10 bg-slate-950/50 p-3.5">
+              <div className="space-y-3 rounded-xl border border-[#DCE4FF] bg-[#F8FAFF] p-3.5">
                 <div>
-                  <label className="mb-1 block text-xs text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Tên phòng trưng bày
                   </label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-lg border border-[#DCE4FF] bg-white px-3 py-1.5 text-sm text-[#0A0F2C] focus:border-[#395AD2] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-slate-400">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Mô tả
                   </label>
                   <textarea
                     rows={2}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-lg border border-[#DCE4FF] bg-white px-3 py-1.5 text-xs text-[#0A0F2C] focus:border-[#395AD2] focus:outline-none"
                   />
                 </div>
                 <button
                   onClick={() => void patchRoom({ title, description })}
                   disabled={saving}
-                  className="w-full rounded-lg bg-white/10 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                  className="w-full rounded-lg bg-[#395AD2] py-2 text-xs font-bold text-white hover:bg-[#2D4BC0]"
                 >
                   Lưu tên & mô tả
                 </button>
               </div>
 
               {error && (
-                <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                   {error}
                 </p>
               )}
               {successMsg && (
-                <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
                   {successMsg}
                 </p>
               )}
 
               {/* Moderate Exhibits */}
               <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Danh sách tác phẩm ({exhibits.length})
                 </h3>
                 <div className="space-y-2">
@@ -399,13 +399,13 @@ export function TeacherPanelModal({
                     return (
                       <div
                         key={ex.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/70 px-3 py-2.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#DCE4FF] bg-[#F8FAFF] px-3 py-2.5"
                       >
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-white">
+                          <div className="truncate text-xs font-bold text-[#0A0F2C]">
                             {ex.title}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
                             <span>{ex.studentName}</span>
                             <span>•</span>
                             <span>{EXHIBIT_TYPE_META[ex.type].shortLabel}</span>
@@ -415,13 +415,13 @@ export function TeacherPanelModal({
                           <button
                             onClick={() => handleDeleteExhibit(ex.id)}
                             disabled={deletingId === ex.id}
-                            className="shrink-0 rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                            className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 disabled:opacity-50"
                             title="Xóa tác phẩm"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         ) : (
-                          <span className="shrink-0 rounded bg-white/5 px-2 py-0.5 text-[10px] text-slate-500">
+                          <span className="shrink-0 rounded bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-semibold text-[#395AD2]">
                             Mẫu
                           </span>
                         )}

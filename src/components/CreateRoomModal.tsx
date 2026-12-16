@@ -103,11 +103,11 @@ export function CreateRoomModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0F2C]/45 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border-2 border-[#DCE4FF] bg-white p-6 text-[#0A0F2C] shadow-2xl">
         <button
           onClick={handleResetAndClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+          className="absolute right-4 top-4 rounded-xl p-1.5 text-slate-400 transition hover:bg-[#EEF2FF] hover:text-[#395AD2]"
           aria-label="Đóng"
         >
           <X className="h-5 w-5" />
@@ -116,14 +116,14 @@ export function CreateRoomModal({
         {!createdRoom ? (
           <>
             <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#395AD2]">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="font-display text-xl font-bold text-white">
+                <h2 className="font-display text-xl font-bold text-[#0A0F2C]">
                   Tạo phòng trưng bày 3D mới
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   Giáo viên host không gian riêng để học sinh nộp sản phẩm Web & Tranh vẽ
                 </p>
               </div>
@@ -131,7 +131,7 @@ export function CreateRoomModal({
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-200">
+                <label className="mb-1.5 block text-sm font-semibold text-[#0A0F2C]">
                   Tên phòng trưng bày *
                 </label>
                 <input
@@ -140,14 +140,14 @@ export function CreateRoomModal({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="VD: Triển lãm Tin học & Mỹ thuật số Lớp 10A1"
-                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2.5 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-200">
-                    <User className="h-3.5 w-3.5 text-slate-400" />
+                  <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#0A0F2C]">
+                    <User className="h-3.5 w-3.5 text-[#395AD2]" />
                     Tên giáo viên *
                   </label>
                   <input
@@ -156,13 +156,13 @@ export function CreateRoomModal({
                     value={teacherName}
                     onChange={(e) => setTeacherName(e.target.value)}
                     placeholder="VD: Thầy Tuấn / Cô Lan"
-                    className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2.5 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-200">
-                    <KeyRound className="h-3.5 w-3.5 text-slate-400" />
+                  <label className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-[#0A0F2C]">
+                    <KeyRound className="h-3.5 w-3.5 text-[#395AD2]" />
                     Mã PIN quản trị (tối thiểu 4 ký tự) *
                   </label>
                   <input
@@ -172,13 +172,13 @@ export function CreateRoomModal({
                     value={pin}
                     onChange={(e) => setPin(e.target.value)}
                     placeholder="Dùng để khóa/xóa bài"
-                    className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2.5 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-200">
+                <label className="mb-1.5 block text-sm font-semibold text-[#0A0F2C]">
                   Mô tả ngắn (không bắt buộc)
                 </label>
                 <textarea
@@ -186,13 +186,13 @@ export function CreateRoomModal({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Hướng dẫn học sinh nộp sản phẩm hoặc chủ đề buổi triển lãm..."
-                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-slate-200">
-                  <Palette className="h-3.5 w-3.5 text-slate-400" />
+                <label className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#0A0F2C]">
+                  <Palette className="h-3.5 w-3.5 text-[#395AD2]" />
                   Phong cách kiến trúc 3D
                 </label>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -204,10 +204,10 @@ export function CreateRoomModal({
                         type="button"
                         key={key}
                         onClick={() => setTheme(key)}
-                        className={`rounded-xl border p-3 text-left transition ${
+                        className={`rounded-2xl border-2 p-3 text-left transition ${
                           selected
-                            ? "border-amber-400 bg-amber-500/10 ring-1 ring-amber-400/50"
-                            : "border-white/10 bg-slate-950/50 hover:border-white/25"
+                            ? "border-[#395AD2] bg-[#EEF2FF] ring-2 ring-[#A6B8FB]/50"
+                            : "border-[#DCE4FF] bg-[#F8FAFF] hover:border-[#A6B8FB]"
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -215,11 +215,11 @@ export function CreateRoomModal({
                             className="h-3 w-3 rounded-full"
                             style={{ backgroundColor: t.accentHex }}
                           />
-                          <span className="text-xs font-semibold text-white">
+                          <span className="text-xs font-bold text-[#0A0F2C]">
                             {t.label}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
                           {t.subtitle}
                         </p>
                       </button>
@@ -229,7 +229,7 @@ export function CreateRoomModal({
               </div>
 
               {error && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
                   {error}
                 </div>
               )}
@@ -238,14 +238,14 @@ export function CreateRoomModal({
                 <button
                   type="button"
                   onClick={handleResetAndClose}
-                  className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5"
+                  className="rounded-xl border border-[#DCE4FF] px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-[#F5F7FF]"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-60"
+                  className="rounded-xl bg-[#395AD2] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-[#395AD2]/25 transition hover:bg-[#2D4BC0] disabled:opacity-60"
                 >
                   {loading ? "Đang khởi tạo..." : "Khởi tạo phòng 3D"}
                 </button>
@@ -254,22 +254,28 @@ export function CreateRoomModal({
           </>
         ) : (
           <div className="space-y-5">
-            <div className="text-center">
-              <div className="mx-auto mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <div className="flex flex-col items-center text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/mana-cheer.png"
+                alt="Mana chúc mừng"
+                className="mb-2 h-20 w-20 object-contain"
+              />
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                 <Check className="h-3.5 w-3.5" />
                 Phòng trưng bày đã sẵn sàng!
               </div>
-              <h3 className="font-display text-2xl font-bold text-white">
+              <h3 className="font-display text-2xl font-bold text-[#0A0F2C]">
                 {createdRoom.title}
               </h3>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-slate-600">
                 Chia sẻ mã phòng hoặc mã QR dưới đây cho học sinh nộp bài
               </p>
             </div>
 
-            <div className="flex flex-col items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/70 p-4 sm:flex-row">
+            <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#DCE4FF] bg-[#F5F7FF] p-4 sm:flex-row">
               {qrDataUrl && (
-                <div className="shrink-0 rounded-xl bg-white p-2">
+                <div className="shrink-0 rounded-xl border border-[#DCE4FF] bg-white p-2 shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrDataUrl}
@@ -280,20 +286,20 @@ export function CreateRoomModal({
               )}
               <div className="w-full space-y-3">
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Mã phòng trưng bày
                   </span>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded-lg bg-amber-400/15 px-3 py-1.5 font-display text-xl font-bold tracking-widest text-amber-300">
+                    <span className="rounded-lg border border-[#C7D4FF] bg-white px-3 py-1.5 font-display text-xl font-extrabold tracking-widest text-[#395AD2]">
                       {createdRoom.code}
                     </span>
                     <button
                       onClick={() => copyText(createdRoom.code, "code")}
-                      className="rounded-lg border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10"
+                      className="rounded-lg border border-[#DCE4FF] bg-white p-2 text-[#395AD2] hover:bg-[#EEF2FF]"
                       title="Sao chép mã phòng"
                     >
                       {copiedField === "code" ? (
-                        <Check className="h-4 w-4 text-emerald-400" />
+                        <Check className="h-4 w-4 text-emerald-600" />
                       ) : (
                         <Copy className="h-4 w-4" />
                       )}
@@ -302,20 +308,20 @@ export function CreateRoomModal({
                 </div>
 
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Trang nhập mã cho học sinh (không cần đăng nhập)
                   </span>
                   <div className="mt-1 flex items-center gap-2">
                     <input
                       readOnly
                       value={`${typeof window !== "undefined" ? window.location.origin : ""}/join`}
-                      className="w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-xs text-sky-300"
+                      className="w-full rounded-lg border border-[#DCE4FF] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#395AD2]"
                     />
                     <button
                       onClick={() =>
                         copyText(`${window.location.origin}/join`, "join")
                       }
-                      className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+                      className="shrink-0 rounded-lg border border-[#DCE4FF] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A0F2C] hover:bg-[#EEF2FF]"
                     >
                       {copiedField === "join" ? "Đã chép" : "Chép link"}
                     </button>
@@ -323,14 +329,14 @@ export function CreateRoomModal({
                 </div>
 
                 <div>
-                  <span className="text-xs uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Link nộp bài trực tiếp cho học sinh
                   </span>
                   <div className="mt-1 flex items-center gap-2">
                     <input
                       readOnly
                       value={`${typeof window !== "undefined" ? window.location.origin : ""}/room/${createdRoom.code}?submit=1`}
-                      className="w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300"
+                      className="w-full rounded-lg border border-[#DCE4FF] bg-white px-2.5 py-1.5 text-xs text-slate-700"
                     />
                     <button
                       onClick={() =>
@@ -339,7 +345,7 @@ export function CreateRoomModal({
                           "submit"
                         )
                       }
-                      className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+                      className="shrink-0 rounded-lg border border-[#DCE4FF] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A0F2C] hover:bg-[#EEF2FF]"
                     >
                       {copiedField === "submit" ? "Đã chép" : "Chép link"}
                     </button>
@@ -351,13 +357,13 @@ export function CreateRoomModal({
             <div className="flex justify-end gap-3">
               <button
                 onClick={handleResetAndClose}
-                className="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5"
+                className="rounded-xl border border-[#DCE4FF] px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-[#F5F7FF]"
               >
                 Đóng
               </button>
               <button
                 onClick={() => router.push(`/room/${createdRoom.code}`)}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#395AD2] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-[#395AD2]/25 hover:bg-[#2D4BC0]"
               >
                 Bước vào phòng 3D ngay
                 <ArrowRight className="h-4 w-4" />

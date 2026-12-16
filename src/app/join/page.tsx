@@ -12,7 +12,7 @@ export default function JoinPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#32b9ff] font-display text-lg font-bold text-white">
+        <div className="flex min-h-screen items-center justify-center bg-[#F6F8FF] font-display text-lg font-bold text-[#395AD2]">
           Đang tải...
         </div>
       }

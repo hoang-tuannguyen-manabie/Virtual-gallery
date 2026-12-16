@@ -53,6 +53,7 @@ export const ROOM_THEMES: Record<
     subtitle: string;
     accentHex: string;
     badgeClass: string;
+    lightBadgeClass: string;
   }
 > = {
   modern: {
@@ -60,18 +61,21 @@ export const ROOM_THEMES: Record<
     subtitle: "Tường sáng tối giản, sàn gỗ sồi ấm áp, ánh sáng giếng trời",
     accentHex: "#f59e0b",
     badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    lightBadgeClass: "bg-amber-50 text-amber-700 border-amber-200",
   },
   cyberpunk: {
     label: "Tương lai Neon",
     subtitle: "Không gian công nghệ tối, sàn lưới phản chiếu, viền đèn cyan/tím",
     accentHex: "#22d3ee",
     badgeClass: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
+    lightBadgeClass: "bg-[#EEF2FF] text-[#395AD2] border-[#C7D4FF]",
   },
   classic: {
     label: "Cổ điển Hoàng gia",
     subtitle: "Tường xanh ngọc trầm sang trọng, khung mạ vàng, sàn gỗ óc chó",
     accentHex: "#eab308",
     badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    lightBadgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
   },
 };
 

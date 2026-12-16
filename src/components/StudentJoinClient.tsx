@@ -3,65 +3,29 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowRight,
-  Box,
-  Brush,
-  Code2,
-  Frame,
-  Loader2,
-  Palette,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 
-const FLOATING_TILES = [
+const FLOATING_SHAPES = [
   {
-    Icon: Frame,
-    className: "left-[6%] top-[18%] h-28 w-28 sm:h-36 sm:w-36",
+    className: "left-[5%] top-[16%] h-24 w-24 rounded-3xl bg-[#A6B8FB]/30",
     rotate: "-12deg",
     delay: "0s",
   },
   {
-    Icon: Code2,
-    className: "left-[16%] bottom-[14%] h-32 w-32 sm:h-44 sm:w-44",
-    rotate: "10deg",
-    delay: "1.2s",
+    className: "right-[8%] top-[18%] h-28 w-28 rounded-full bg-[#28C782]/15",
+    rotate: "8deg",
+    delay: "1.1s",
   },
   {
-    Icon: Palette,
-    className: "right-[10%] top-[16%] h-32 w-32 sm:h-40 sm:w-40",
+    className: "left-[14%] bottom-[16%] h-20 w-20 rounded-2xl bg-[#395AD2]/12",
     rotate: "14deg",
-    delay: "0.7s",
-  },
-  {
-    Icon: Brush,
-    className: "right-[14%] bottom-[12%] h-28 w-28 sm:h-36 sm:w-36",
-    rotate: "-16deg",
     delay: "1.8s",
   },
   {
-    Icon: Box,
-    className: "left-[42%] top-[10%] hidden h-24 w-24 md:flex",
-    rotate: "8deg",
-    delay: "2.2s",
+    className: "right-[14%] bottom-[14%] h-24 w-24 rounded-3xl bg-[#A6B8FB]/25",
+    rotate: "-10deg",
+    delay: "0.7s",
   },
-  {
-    Icon: Sparkles,
-    className: "left-[46%] bottom-[8%] hidden h-28 w-28 md:flex",
-    rotate: "-8deg",
-    delay: "1.4s",
-  },
-];
-
-const SPARK_DOTS = [
-  { left: "10%", top: "30%", size: 8, delay: "0s" },
-  { left: "24%", top: "22%", size: 6, delay: "1.1s" },
-  { left: "34%", top: "74%", size: 9, delay: "0.6s" },
-  { left: "66%", top: "24%", size: 7, delay: "1.7s" },
-  { left: "78%", top: "64%", size: 10, delay: "0.9s" },
-  { left: "88%", top: "36%", size: 6, delay: "2.1s" },
-  { left: "54%", top: "82%", size: 7, delay: "1.4s" },
-  { left: "18%", top: "62%", size: 5, delay: "2.4s" },
 ];
 
 export function StudentJoinClient() {
@@ -98,7 +62,9 @@ export function StudentJoinClient() {
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(cleaned)}`);
       if (!res.ok) {
-        triggerError(`Không tìm thấy phòng có mã "${cleaned}". Hãy kiểm tra lại với giáo viên!`);
+        triggerError(
+          `Không tìm thấy phòng có mã "${cleaned}". Hãy kiểm tra lại với giáo viên!`
+        );
         setLoading(false);
         return;
       }
@@ -115,135 +81,165 @@ export function StudentJoinClient() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-b from-[#0fa3f0] via-[#32b9ff] to-[#74d4ff] text-white select-none">
-      {/* Top Blooket-style purple bar */}
-      <header className="relative z-20 flex h-14 items-center justify-between border-b-4 border-[#7a3588] bg-[#9a49aa] px-4 shadow-md sm:px-6">
-        <Link
-          href="/join"
-          className="font-display text-lg font-extrabold tracking-tight text-white drop-shadow-sm sm:text-xl"
-        >
-          Virtual Gallery
-        </Link>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-br from-[#F8FAFF] via-[#EEF2FF] to-[#E3ECFF] text-[#0A0F2C] select-none">
+      {/* Manabie slide dot-grid & pastel ambient glows */}
+      <div className="bg-manabie-dots pointer-events-none fixed inset-0 opacity-80" />
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#A6B8FB]/35 blur-[100px]" />
+        <div className="absolute -right-24 top-1/3 h-96 w-96 rounded-full bg-[#395AD2]/15 blur-[110px]" />
+        <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-[#28C782]/15 blur-[100px]" />
 
-        <span className="text-sm font-bold tracking-wide text-white/95 sm:text-base">
-          Vào Phòng Trưng Bày
-        </span>
-
-        <Link
-          href="/"
-          className="text-sm font-bold text-white underline decoration-white/75 underline-offset-4 transition hover:text-amber-200"
-        >
-          Giáo viên
-        </Link>
-      </header>
-
-      {/* Playful Floating Tile Background */}
-      <div className="pointer-events-none absolute inset-0 top-14 overflow-hidden">
-        {/* Diagonal subtle checker pattern */}
-        <div
-          className="absolute -inset-24 opacity-[0.12]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.85) 2px, transparent 0), linear-gradient(45deg, rgba(255,255,255,0.22) 25%, transparent 25%, transparent 75%, rgba(255,255,255,0.22) 75%)",
-            backgroundSize: "90px 90px",
-          }}
-        />
-
-        {/* Floating translucent rounded squares */}
-        {FLOATING_TILES.map(({ Icon, className, rotate, delay }, idx) => (
+        {FLOATING_SHAPES.map((s, idx) => (
           <div
             key={idx}
-            className={`animate-vg-float absolute flex items-center justify-center rounded-3xl bg-white/20 backdrop-blur-[1px] ${className}`}
+            className={`animate-vg-float absolute ${s.className}`}
             style={
               {
-                "--r": rotate,
-                animationDelay: delay,
+                "--r": s.rotate,
+                animationDelay: s.delay,
               } as React.CSSProperties
             }
-          >
-            <Icon className="h-1/2 w-1/2 text-white/35" strokeWidth={1.8} />
-          </div>
-        ))}
-
-        {/* Soft glowing spark dots */}
-        {SPARK_DOTS.map((d, idx) => (
-          <div
-            key={idx}
-            className="animate-vg-drift absolute rounded-full bg-white/70"
-            style={{
-              left: d.left,
-              top: d.top,
-              width: d.size,
-              height: d.size,
-              animationDelay: d.delay,
-            }}
           />
         ))}
       </div>
 
-      {/* Centered Join Card */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-12">
-        <div className="w-full max-w-md text-center">
-          <h1 className="font-display text-4xl font-extrabold tracking-tight text-white [text-shadow:0_5px_0_rgba(14,116,144,0.35)] sm:text-6xl">
-            Virtual Gallery
-          </h1>
-
-          <form
-            onSubmit={handleSubmit}
-            className={`mt-7 flex items-stretch justify-center gap-2.5 ${
-              shake ? "animate-vg-shake" : ""
-            }`}
-          >
-            <input
-              type="text"
-              autoFocus
-              maxLength={12}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
-                if (error) setError(null);
-              }}
-              placeholder="Mã phòng"
-              aria-label="Nhập mã phòng trưng bày"
-              className="h-14 w-56 rounded-xl border-b-4 border-slate-300 bg-white px-4 text-center font-display text-xl font-extrabold tracking-widest text-slate-700 placeholder-slate-400 shadow-lg transition focus:border-purple-400 focus:outline-none sm:w-64 sm:text-2xl"
+      {/* Header matching Teacher Home */}
+      <header className="relative z-20 border-b border-[#DCE4FF] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+          <Link href="/join" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/manabie-logo.png"
+              alt="Manabie"
+              className="h-7 w-auto object-contain sm:h-8"
             />
-
-            <button
-              type="submit"
-              disabled={loading}
-              aria-label="Vào phòng"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-b-4 border-slate-300 bg-white text-slate-700 shadow-lg transition hover:bg-slate-50 active:translate-y-0.5 active:border-b-2 disabled:opacity-70"
-            >
-              {loading ? (
-                <Loader2 className="h-6 w-6 animate-spin text-[#9a49aa]" />
-              ) : (
-                <ArrowRight className="h-6 w-6 stroke-[2.8]" />
-              )}
-            </button>
-          </form>
-
-          {error && (
-            <div className="mx-auto mt-4 max-w-sm rounded-xl border border-rose-300/60 bg-rose-600/90 px-4 py-2 text-xs font-semibold text-white shadow-lg">
-              {error}
-            </div>
-          )}
-
-          <div className="mt-6 flex flex-col items-center gap-3">
-            <span className="rounded-full bg-sky-900/25 px-4 py-1.5 text-xs font-semibold text-white/95 backdrop-blur-sm">
-              Không cần đăng nhập • Nhập mã từ giáo viên để vào phòng 3D
+            <span className="hidden h-5 w-px bg-[#DCE4FF] sm:inline-block" />
+            <span className="hidden font-display text-sm font-bold text-[#395AD2] sm:inline">
+              Virtual Gallery
             </span>
+          </Link>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCode("DEMO01");
-                void joinRoom("DEMO01");
-              }}
-              disabled={loading}
-              className="rounded-full border border-white/40 bg-white/15 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-white/25"
-            >
-              Thử phòng mẫu ngay: DEMO01 →
-            </button>
+          <span className="rounded-full border border-[#C7D4FF] bg-[#EEF2FF] px-3.5 py-1 text-xs font-bold text-[#395AD2]">
+            Cổng Học Viên
+          </span>
+
+          <Link
+            href="/"
+            className="rounded-xl border border-[#DCE4FF] bg-white px-3.5 py-2 text-xs font-bold text-[#395AD2] transition hover:border-[#395AD2] hover:bg-[#F5F7FF]"
+          >
+            Trang Giáo viên
+          </Link>
+        </div>
+      </header>
+
+      {/* Main Centered Join Slide */}
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+        <div className="relative flex w-full max-w-4xl items-center justify-center">
+          {/* Left Mana Mascot (desktop slide accent) */}
+          <div className="pointer-events-none hidden lg:block lg:mr-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/mana-walk.png"
+              alt="Mana bước vào triển lãm"
+              className="animate-vg-float h-44 w-44 object-contain drop-shadow-xl"
+              style={{ "--r": "-4deg" } as React.CSSProperties}
+            />
+          </div>
+
+          {/* Center White Card */}
+          <div className="relative w-full max-w-md pt-10">
+            {/* Perched Mana waving mascot above card */}
+            <div className="pointer-events-none absolute -top-6 left-1/2 z-20 -translate-x-1/2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/mana-wave.png"
+                alt="Mana chào mừng học viên"
+                className="animate-vg-float h-28 w-28 object-contain drop-shadow-[0_12px_20px_rgba(57,90,210,0.2)]"
+                style={{ "--r": "0deg" } as React.CSSProperties}
+              />
+            </div>
+
+            <div className="relative rounded-[32px] border-2 border-[#DCE4FF] bg-white px-6 pb-8 pt-16 text-center shadow-[0_24px_60px_rgba(57,90,210,0.14)] sm:px-9">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-1 text-xs font-bold text-[#395AD2]">
+                <span className="h-2 w-2 rounded-full bg-[#28C782]" />
+                Không cần đăng nhập • Dành cho Học viên
+              </div>
+
+              <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-[#0A0F2C] sm:text-3xl">
+                Vào Phòng Trưng Bày 3D
+              </h1>
+
+              <p className="mt-2 text-sm text-slate-600">
+                Nhập mã phòng do giáo viên cung cấp để tham quan và nộp sản phẩm ngay
+              </p>
+
+              {/* Blooket-style tactile input + arrow button in Manabie palette */}
+              <form
+                onSubmit={handleSubmit}
+                className={`mt-6 flex items-stretch justify-center gap-2.5 ${
+                  shake ? "animate-vg-shake" : ""
+                }`}
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={12}
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    if (error) setError(null);
+                  }}
+                  placeholder="MÃ PHÒNG"
+                  aria-label="Nhập mã phòng trưng bày"
+                  className="h-14 flex-1 rounded-2xl border-2 border-[#C7D4FF] border-b-4 bg-[#F5F7FF] px-4 text-center font-display text-xl font-extrabold tracking-widest text-[#0A0F2C] placeholder-[#8C9CC8] transition focus:border-[#395AD2] focus:bg-white focus:outline-none sm:text-2xl"
+                />
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  aria-label="Vào phòng"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-b-4 border-[#233B99] bg-[#395AD2] text-white shadow-lg shadow-[#395AD2]/25 transition hover:bg-[#2D4BC0] active:translate-y-0.5 active:border-b-2 disabled:opacity-70"
+                >
+                  {loading ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-6 w-6 stroke-[2.8]" />
+                  )}
+                </button>
+              </form>
+
+              {error && (
+                <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="mt-6 border-t border-[#EEF2FF] pt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCode("DEMO01");
+                    void joinRoom("DEMO01");
+                  }}
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 rounded-full border border-[#C7D4FF] bg-[#EEF2FF] px-4 py-2 text-xs font-bold text-[#395AD2] transition hover:bg-[#DFE7FF]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#28C782]" />
+                  Thử phòng mẫu ngay: DEMO01 →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Mana Mascot (desktop slide accent) */}
+          <div className="pointer-events-none hidden lg:block lg:ml-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/mana-cheer.png"
+              alt="Mana cổ vũ"
+              className="animate-vg-float h-44 w-44 object-contain drop-shadow-xl"
+              style={{ "--r": "5deg", animationDelay: "1.2s" } as React.CSSProperties}
+            />
           </div>
         </div>
       </main>

@@ -10,7 +10,6 @@ import {
   Crosshair,
   Gamepad2,
   Heart,
-  Home,
   LayoutGrid,
   Pause,
   Play,
@@ -215,10 +214,15 @@ export function RoomClient({
         <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-white/15 bg-slate-950/75 px-3 py-2 shadow-2xl backdrop-blur-md">
           <Link
             href="/"
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-slate-200 transition hover:bg-white/20"
-            title="Về trang chủ"
+            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#395AD2] shadow-sm transition hover:opacity-90"
+            title="Về trang chủ Manabie"
           >
-            <Home className="h-4 w-4" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/manabie-icon.png"
+              alt="Manabie"
+              className="h-8 w-8 object-cover"
+            />
           </Link>
           <div className="min-w-0 max-w-[180px] sm:max-w-xs">
             <h1 className="truncate font-display text-sm font-bold text-white">

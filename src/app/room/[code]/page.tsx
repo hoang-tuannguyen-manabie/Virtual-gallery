@@ -13,24 +13,36 @@ export default async function RoomPage(context: {
 
   if (!data) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[#07090f] px-4 text-center">
-        <div className="max-w-md rounded-2xl border border-white/15 bg-slate-900/80 p-8 shadow-2xl">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/20 text-lg font-bold text-rose-300">
-            404
-          </div>
-          <h1 className="font-display text-2xl font-bold text-white">
+      <main className="bg-manabie-dots flex min-h-screen flex-col items-center justify-center bg-[#F6F8FF] px-4 text-center text-[#0A0F2C]">
+        <div className="max-w-md rounded-3xl border-2 border-[#DCE4FF] bg-white p-8 shadow-[0_20px_50px_rgba(57,90,210,0.12)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/mana-explore.png"
+            alt="Mana tìm phòng"
+            className="mx-auto mb-3 h-24 w-24 object-contain"
+          />
+          <h1 className="font-display text-2xl font-bold text-[#0A0F2C]">
             Không tìm thấy phòng trưng bày
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Mã phòng <span className="font-bold text-amber-300">{code.toUpperCase()}</span>{" "}
+          <p className="mt-2 text-sm text-slate-600">
+            Mã phòng{" "}
+            <span className="font-extrabold text-[#395AD2]">{code.toUpperCase()}</span>{" "}
             không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra lại với giáo viên.
           </p>
-          <Link
-            href="/"
-            className="mt-6 inline-flex items-center justify-center rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300"
-          >
-            Quay về trang chủ
-          </Link>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/join"
+              className="inline-flex items-center justify-center rounded-xl bg-[#395AD2] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-[#395AD2]/25 hover:bg-[#2D4BC0]"
+            >
+              Nhập lại mã phòng
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center rounded-xl border border-[#DCE4FF] bg-[#F5F7FF] px-5 py-2.5 text-sm font-semibold text-[#0A0F2C] hover:bg-[#EEF2FF]"
+            >
+              Trang chủ
+            </Link>
+          </div>
         </div>
       </main>
     );

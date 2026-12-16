@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #07090f;
-  --foreground: #f1f5f9;
+  --background: #f6f8ff;
+  --foreground: #0a0f2c;
 }
 
 @theme inline {
@@ -30,16 +30,21 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(166, 184, 251, 0.16);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.3);
+  background: rgba(57, 90, 210, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+  background: rgba(57, 90, 210, 0.5);
+}
+
+.bg-manabie-dots {
+  background-image: radial-gradient(rgba(57, 90, 210, 0.14) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
 }
 
 .font-display {

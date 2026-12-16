@@ -15,7 +15,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Phòng Trưng Bày Ảo 3D | Virtual Art & Web Gallery",
+  title: "Manabie Virtual Gallery 3D | Phòng Trưng Bày Sản Phẩm Học Viên",
   description:
     "Không gian triển lãm 3D bằng Three.js dành cho giáo viên và học sinh trưng bày trang web (Link, HTML, ZIP) và tranh vẽ kỹ thuật số.",
 };
@@ -28,9 +28,9 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${beVietnamPro.variable} ${spaceGrotesk.variable} h-full antialiased dark`}
+      className={`${beVietnamPro.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#07090f] text-slate-100 font-sans selection:bg-amber-400/30 selection:text-amber-100">
+      <body className="min-h-full bg-[#F6F8FF] text-[#0A0F2C] font-sans selection:bg-[#395AD2]/20 selection:text-[#0A0F2C]">
         {children}
       </body>
     </html>

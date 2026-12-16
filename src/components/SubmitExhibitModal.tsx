@@ -256,27 +256,35 @@ export function SubmitExhibitModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0F2C]/45 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl border-2 border-[#DCE4FF] bg-white p-6 text-[#0A0F2C] shadow-2xl">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+          className="absolute right-4 top-4 rounded-xl p-1.5 text-slate-400 transition hover:bg-[#EEF2FF] hover:text-[#395AD2]"
           aria-label="Đóng"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="mb-5">
-          <h2 className="font-display text-xl font-bold text-white">
-            Nộp tác phẩm vào phòng {roomCode}
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Chọn hình thức trưng bày: Link trang web, file HTML, gói ZIP dự án web hoặc tranh kỹ thuật số
-          </p>
+        <div className="mb-5 flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/mana-happy.png"
+            alt="Mana"
+            className="h-12 w-12 shrink-0 object-contain"
+          />
+          <div>
+            <h2 className="font-display text-xl font-bold text-[#0A0F2C]">
+              Nộp tác phẩm vào phòng {roomCode}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Chọn hình thức trưng bày: Link trang web, file HTML, gói ZIP dự án web hoặc tranh kỹ thuật số
+            </p>
+          </div>
         </div>
 
         {!submissionsOpen ? (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
             Giáo viên hiện đang tạm khóa chức năng nộp tác phẩm cho phòng trưng bày này.
           </div>
         ) : (
@@ -296,27 +304,27 @@ export function SubmitExhibitModal({
                       setZipPreview(null);
                       setError(null);
                     }}
-                    className={`flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-center transition ${
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-center transition ${
                       active
-                        ? "border-amber-400 bg-amber-400/15 text-amber-200"
-                        : "border-white/10 bg-slate-950/50 text-slate-400 hover:border-white/25 hover:text-slate-200"
+                        ? "border-[#395AD2] bg-[#EEF2FF] text-[#395AD2]"
+                        : "border-[#DCE4FF] bg-[#F8FAFF] text-slate-500 hover:border-[#A6B8FB] hover:text-[#0A0F2C]"
                     }`}
                   >
                     <Icon className="h-5 w-5" />
-                    <span className="text-xs font-semibold">{tab.label}</span>
+                    <span className="text-xs font-bold">{tab.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <p className="rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-xs text-slate-300">
+            <p className="rounded-xl border border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-xs font-medium text-[#395AD2]">
               {TABS.find((t) => t.id === type)?.hint}
             </p>
 
             {/* Student info */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                   Họ tên học sinh *
                 </label>
                 <input
@@ -325,11 +333,11 @@ export function SubmitExhibitModal({
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder="VD: Nguyễn Minh Khang"
-                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                   Lớp / Nhóm
                 </label>
                 <input
@@ -337,13 +345,13 @@ export function SubmitExhibitModal({
                   value={studentClass}
                   onChange={(e) => setStudentClass(e.target.value)}
                   placeholder="VD: 10A2"
-                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                 Tên tác phẩm *
               </label>
               <input
@@ -352,14 +360,14 @@ export function SubmitExhibitModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="VD: Game Hứng Sao HTML5 / Hoàng Hôn Thành Phố"
-                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
               />
             </div>
 
             {/* Type-specific payload */}
             {type === "web-link" ? (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                   Đường dẫn trang web (URL) *
                 </label>
                 <input
@@ -368,25 +376,25 @@ export function SubmitExhibitModal({
                   value={externalUrl}
                   onChange={(e) => setExternalUrl(e.target.value)}
                   placeholder="https://my-project.vercel.app"
-                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
                 />
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                   {type === "html-file"
                     ? "Chọn tệp .html (tối đa 4 MB) *"
                     : type === "zip-web"
                       ? "Chọn tệp .zip dự án web (tối đa 4 MB) *"
                       : "Chọn tệp tranh kỹ thuật số (PNG, JPG, WEBP, SVG) *"}
                 </label>
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/25 bg-slate-950/60 px-4 py-5 text-center transition hover:border-amber-400/60 hover:bg-slate-950">
-                  <Upload className="h-6 w-6 text-amber-300" />
-                  <span className="text-sm font-medium text-slate-200">
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#A6B8FB] bg-[#F5F7FF] px-4 py-5 text-center transition hover:border-[#395AD2] hover:bg-[#EEF2FF]">
+                  <Upload className="h-6 w-6 text-[#395AD2]" />
+                  <span className="text-sm font-semibold text-[#0A0F2C]">
                     {file ? file.name : "Bấm để chọn tệp từ thiết bị"}
                   </span>
                   {file && (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-500">
                       {(file.size / 1024).toFixed(1)} KB
                     </span>
                   )}
@@ -408,10 +416,10 @@ export function SubmitExhibitModal({
 
                 {zipPreview && (
                   <div
-                    className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                    className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
                       zipPreview.warning
-                        ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
-                        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
                     }`}
                   >
                     {zipPreview.warning ? (
@@ -436,20 +444,20 @@ export function SubmitExhibitModal({
 
             {type !== "digital-art" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                   Ảnh chụp minh họa khung tranh 3D (không bắt buộc — nếu bỏ trống sẽ tự tạo khung xem trước)
                 </label>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={(e) => setThumbnail(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/20"
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border file:border-[#C7D4FF] file:bg-[#EEF2FF] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#395AD2] hover:file:bg-[#DFE7FF]"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-[#0A0F2C]">
                 Giới thiệu về tác phẩm
               </label>
               <textarea
@@ -457,12 +465,12 @@ export function SubmitExhibitModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Ý tưởng thực hiện, công nghệ sử dụng hoặc hướng dẫn tương tác..."
-                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border-2 border-[#DCE4FF] bg-[#F5F7FF] px-3.5 py-2 text-sm text-[#0A0F2C] placeholder-slate-400 focus:border-[#395AD2] focus:bg-white focus:outline-none"
               />
             </div>
 
             {error && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
                 {error}
               </div>
             )}
@@ -471,14 +479,14 @@ export function SubmitExhibitModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5"
+                className="rounded-xl border border-[#DCE4FF] px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-[#F5F7FF]"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting || Boolean(zipPreview?.warning)}
-                className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+                className="rounded-xl bg-[#395AD2] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-[#395AD2]/25 transition hover:bg-[#2D4BC0] disabled:opacity-50"
               >
                 {submitting ? "Đang tải lên..." : "Treo lên phòng triển lãm"}
               </button>
