@@ -26,7 +26,12 @@ export interface GalleryEngineCallbacks {
   onHoverExhibit?: (info: HoverExhibitInfo | null) => void;
   onPoseChange?: (pose: VisitorPose) => void;
   onPointerLockChange?: (locked: boolean) => void;
+  onZoomChange?: (zoomPercent: number) => void;
 }
+
+const DEFAULT_FOV = 62;
+const MIN_FOV = 26; // ~2.4x zoom in
+const MAX_FOV = 88; // ~0.7x zoom out
 
 interface ExhibitMeshEntry {
   exhibit: Exhibit;
@@ -76,6 +81,12 @@ export class GalleryEngine {
   private pointerNDC = new THREE.Vector2(-99, -99);
   private pointerClient = { x: 0, y: 0 };
 
+  // Optical FOV zoom state
+  private targetFov = DEFAULT_FOV;
+  private lastZoomEmit = 100;
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
+
   private animFrameId = 0;
   private clock = new THREE.Clock();
   private lastPoseEmit = 0;
@@ -108,7 +119,7 @@ export class GalleryEngine {
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 240);
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(DEFAULT_FOV, width / height, 0.1, 140);
     this.camera.rotation.order = "YXZ";
     this.resetCameraPosition();
 
@@ -148,6 +159,28 @@ export class GalleryEngine {
 
   public resetView(): void {
     this.resetCameraPosition();
+    this.targetFov = DEFAULT_FOV;
+  }
+
+  public zoomIn(): void {
+    this.targetFov = THREE.MathUtils.clamp(this.targetFov - 8, MIN_FOV, MAX_FOV);
+  }
+
+  public zoomOut(): void {
+    this.targetFov = THREE.MathUtils.clamp(this.targetFov + 8, MIN_FOV, MAX_FOV);
+  }
+
+  public resetZoom(): void {
+    this.targetFov = DEFAULT_FOV;
+  }
+
+  public setZoomPercent(percent: number): void {
+    const clampedPct = THREE.MathUtils.clamp(percent, 70, 240);
+    this.targetFov = THREE.MathUtils.clamp(
+      (DEFAULT_FOV * 100) / clampedPct,
+      MIN_FOV,
+      MAX_FOV
+    );
   }
 
   public setTheme(theme: RoomTheme): void {
@@ -620,8 +653,10 @@ export class GalleryEngine {
     const dom = this.renderer.domElement;
 
     dom.addEventListener("pointerdown", this.onPointerDown);
+    dom.addEventListener("wheel", this.onWheel, { passive: false });
     window.addEventListener("pointermove", this.onPointerMove);
     window.addEventListener("pointerup", this.onPointerUp);
+    window.addEventListener("pointercancel", this.onPointerUp);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     document.addEventListener("pointerlockchange", this.onPointerLockChange);
@@ -630,12 +665,20 @@ export class GalleryEngine {
   private unbindEvents(): void {
     const dom = this.renderer.domElement;
     dom.removeEventListener("pointerdown", this.onPointerDown);
+    dom.removeEventListener("wheel", this.onWheel);
     window.removeEventListener("pointermove", this.onPointerMove);
     window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("pointercancel", this.onPointerUp);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     document.removeEventListener("pointerlockchange", this.onPointerLockChange);
   }
+
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    const delta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) * 0.04, 6);
+    this.targetFov = THREE.MathUtils.clamp(this.targetFov + delta, MIN_FOV, MAX_FOV);
+  };
 
   private onPointerLockChange = (): void => {
     const locked = document.pointerLockElement === this.renderer.domElement;
@@ -650,6 +693,18 @@ export class GalleryEngine {
         active.tagName === "TEXTAREA" ||
         active.tagName === "SELECT")
     ) {
+      return;
+    }
+    if (e.code === "Equal" || e.code === "NumpadAdd") {
+      this.zoomIn();
+      return;
+    }
+    if (e.code === "Minus" || e.code === "NumpadSubtract") {
+      this.zoomOut();
+      return;
+    }
+    if (e.code === "Digit0" || e.code === "Numpad0") {
+      this.resetZoom();
       return;
     }
     this.keys.add(e.code);
@@ -674,6 +729,14 @@ export class GalleryEngine {
   };
 
   private onPointerDown = (e: PointerEvent): void => {
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      this.isDragging = false;
+      this.dragMoved = true;
+      return;
+    }
     this.isDragging = true;
     this.dragMoved = false;
     this.pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -685,6 +748,24 @@ export class GalleryEngine {
     this.pointerClient = { x: e.clientX, y: e.clientY };
     this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    if (this.activePointers.has(e.pointerId)) {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.lastPinchDist !== null) {
+          const delta = (this.lastPinchDist - dist) * 0.14;
+          this.targetFov = THREE.MathUtils.clamp(
+            this.targetFov + delta,
+            MIN_FOV,
+            MAX_FOV
+          );
+        }
+        this.lastPinchDist = dist;
+        return;
+      }
+    }
 
     if (document.pointerLockElement === this.renderer.domElement) {
       this.yaw -= e.movementX * 0.0022;
@@ -718,6 +799,10 @@ export class GalleryEngine {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size < 2) {
+      this.lastPinchDist = null;
+    }
     if (!this.isDragging) return;
     this.isDragging = false;
 
@@ -907,6 +992,21 @@ export class GalleryEngine {
     }
 
     this.camera.rotation.set(this.pitch, this.yaw, 0);
+
+    // Smooth optical FOV zoom interpolation
+    if (Math.abs(this.camera.fov - this.targetFov) > 0.04) {
+      this.camera.fov = THREE.MathUtils.lerp(
+        this.camera.fov,
+        this.targetFov,
+        1 - Math.exp(-10 * dt)
+      );
+      this.camera.updateProjectionMatrix();
+      const pct = Math.round((DEFAULT_FOV / this.camera.fov) * 100);
+      if (pct !== this.lastZoomEmit) {
+        this.lastZoomEmit = pct;
+        this.callbacks.onZoomChange?.(pct);
+      }
+    }
 
     // Target ring animation
     if (this.targetRing && this.targetRingTimer > 0) {

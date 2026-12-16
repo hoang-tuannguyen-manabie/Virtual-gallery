@@ -22,6 +22,8 @@ import {
   X,
   Check,
   Copy,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   EXHIBIT_TYPE_META,
@@ -59,6 +61,7 @@ export function RoomClient({
 
   const [pose, setPose] = useState<VisitorPose>({ x: 0, z: 6, yaw: 0 });
   const [pointerLocked, setPointerLocked] = useState(false);
+  const [zoomPercent, setZoomPercent] = useState(100);
   const [tourIdx, setTourIdx] = useState<number>(-1);
   const [autoTour, setAutoTour] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -175,6 +178,7 @@ export function RoomClient({
         }}
         onPoseChange={setPose}
         onPointerLockChange={setPointerLocked}
+        onZoomChange={setZoomPercent}
       />
 
       {/* Top Glass HUD */}
@@ -362,10 +366,38 @@ export function RoomClient({
             <span className="hidden md:inline">
               <strong className="text-white">WASD / Mũi tên</strong> di chuyển •{" "}
               <strong className="text-white">Kéo chuột</strong> xoay nhìn •{" "}
-              <strong className="text-white">Bấm sàn</strong> đi tới •{" "}
+              <strong className="text-white">Cuộn / + -</strong> thu phóng •{" "}
               <strong className="text-amber-300">Bấm khung tranh</strong> để chạy Web / xem Tranh
             </span>
-            <span className="md:hidden">Kéo để nhìn • Bấm tranh để mở</span>
+            <span className="md:hidden">Kéo để nhìn • Chụm 2 ngón thu phóng</span>
+
+            {/* Optical Zoom Controls */}
+            <div className="flex items-center gap-1 border-l border-white/15 pl-2">
+              <button
+                onClick={() => galleryRef.current?.zoomOut()}
+                className="rounded-lg bg-white/10 p-1.5 text-slate-200 transition hover:bg-white/20"
+                title="Thu nhỏ tầm nhìn (- hoặc cuộn xuống)"
+                aria-label="Thu nhỏ tầm nhìn"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => galleryRef.current?.resetZoom()}
+                className="min-w-[44px] rounded-lg bg-white/5 px-1.5 py-1 text-center text-[11px] font-semibold text-amber-300 transition hover:bg-white/15"
+                title="Đặt lại mức thu phóng 100% (phím 0)"
+              >
+                {zoomPercent}%
+              </button>
+              <button
+                onClick={() => galleryRef.current?.zoomIn()}
+                className="rounded-lg bg-white/10 p-1.5 text-slate-200 transition hover:bg-white/20"
+                title="Phóng to tầm nhìn (+ hoặc cuộn lên)"
+                aria-label="Phóng to tầm nhìn"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             <div className="flex items-center gap-1.5 border-l border-white/15 pl-2">
               <button
                 onClick={() => galleryRef.current?.togglePointerLock()}

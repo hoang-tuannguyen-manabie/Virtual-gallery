@@ -246,17 +246,30 @@ export function TeacherPanelModal({
                     <p className="text-xs text-slate-300">
                       Học sinh quét QR hoặc mở link để nộp sản phẩm vào phòng 3D ngay.
                     </p>
-                    <button
-                      onClick={copySubmitLink}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      {copied ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      {copied ? "Đã chép link" : "Chép link nộp bài"}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={copySubmitLink}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+                      >
+                        {copied ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copied ? "Đã chép link" : "Chép link nộp bài"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(
+                            `${window.location.origin}/join`
+                          );
+                          setSuccessMsg("Đã chép link trang học sinh (/join)!");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                      >
+                        Chép link /join
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

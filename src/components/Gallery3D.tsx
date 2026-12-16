@@ -19,6 +19,10 @@ export interface Gallery3DHandle {
   resetView: () => void;
   togglePointerLock: () => void;
   setVirtualMove: (forward: number, strafe: number) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetZoom: () => void;
+  setZoomPercent: (percent: number) => void;
 }
 
 interface Gallery3DProps {
@@ -30,6 +34,7 @@ interface Gallery3DProps {
   onSelectExhibit: (exhibit: Exhibit) => void;
   onPoseChange?: (pose: VisitorPose) => void;
   onPointerLockChange?: (locked: boolean) => void;
+  onZoomChange?: (zoomPercent: number) => void;
 }
 
 export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
@@ -43,6 +48,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
       onSelectExhibit,
       onPoseChange,
       onPointerLockChange,
+      onZoomChange,
     },
     ref
   ) {
@@ -54,11 +60,13 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
       onSelectExhibit,
       onPoseChange,
       onPointerLockChange,
+      onZoomChange,
     });
     callbacksRef.current = {
       onSelectExhibit,
       onPoseChange,
       onPointerLockChange,
+      onZoomChange,
     };
 
     useEffect(() => {
@@ -80,6 +88,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
           onPoseChange: (pose) => callbacksRef.current.onPoseChange?.(pose),
           onPointerLockChange: (locked) =>
             callbacksRef.current.onPointerLockChange?.(locked),
+          onZoomChange: (pct) => callbacksRef.current.onZoomChange?.(pct),
         }
       );
 
@@ -110,6 +119,10 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
       resetView: () => engineRef.current?.resetView(),
       togglePointerLock: () => engineRef.current?.togglePointerLock(),
       setVirtualMove: (f, s) => engineRef.current?.setVirtualMove(f, s),
+      zoomIn: () => engineRef.current?.zoomIn(),
+      zoomOut: () => engineRef.current?.zoomOut(),
+      resetZoom: () => engineRef.current?.resetZoom(),
+      setZoomPercent: (pct) => engineRef.current?.setZoomPercent(pct),
     }));
 
     return (

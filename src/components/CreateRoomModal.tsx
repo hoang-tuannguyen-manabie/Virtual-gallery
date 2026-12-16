@@ -303,6 +303,27 @@ export function CreateRoomModal({
 
                 <div>
                   <span className="text-xs uppercase tracking-wider text-slate-400">
+                    Trang nhập mã cho học sinh (không cần đăng nhập)
+                  </span>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      readOnly
+                      value={`${typeof window !== "undefined" ? window.location.origin : ""}/join`}
+                      className="w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-xs text-sky-300"
+                    />
+                    <button
+                      onClick={() =>
+                        copyText(`${window.location.origin}/join`, "join")
+                      }
+                      className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+                    >
+                      {copiedField === "join" ? "Đã chép" : "Chép link"}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-xs uppercase tracking-wider text-slate-400">
                     Link nộp bài trực tiếp cho học sinh
                   </span>
                   <div className="mt-1 flex items-center gap-2">
