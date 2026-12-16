@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#051e22"/>
+      <stop offset="55%" stop-color="#0a363c"/>
+      <stop offset="100%" stop-color="#132a13"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="32%" r="34%">
+      <stop offset="0%" stop-color="#e9ffdb"/>
+      <stop offset="40%" stop-color="#80ed99" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#051e22" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <circle cx="620" cy="240" r="240" fill="url(#moon)"/>
+  <circle cx="620" cy="240" r="88" fill="#f1ffe7" opacity="0.92"/>
+  <!-- Misty mountains -->
+  <path d="M0 540 Q220 340 460 480 T900 410 T1200 490 L1200 800 L0 800 Z" fill="#0d413e" opacity="0.8"/>
+  <path d="M0 610 Q300 430 600 540 T1200 520 L1200 800 L0 800 Z" fill="#092d2c"/>
+  <!-- Glowing River -->
+  <path d="M580 540 C500 600, 740 660, 520 800 L690 800 C850 670, 590 600, 635 540 Z" fill="#57cc99" opacity="0.45"/>
+  <!-- Stylized Pine Silhouettes -->
+  <g fill="#04191b">
+    <polygon points="110,780 175,380 240,780"/>
+    <polygon points="210,790 265,450 320,790"/>
+    <polygon points="910,790 980,350 1050,790"/>
+    <polygon points="1030,790 1095,430 1160,790"/>
+  </g>
+  <!-- Fireflies -->
+  <g fill="#d8f3dc">
+    <circle cx="340" cy="480" r="4"/><circle cx="420" cy="390" r="3"/><circle cx="510" cy="450" r="5"/>
+    <circle cx="760" cy="430" r="4"/><circle cx="840" cy="510" r="3.5"/><circle cx="690" cy="590" r="4.5"/>
+    <circle cx="290" cy="610" r="3"/><circle cx="930" cy="600" r="4"/>
+  </g>
+  <g fill="#80ed99" opacity="0.35">
+    <circle cx="340" cy="480" r="14"/><circle cx="510" cy="450" r="18"/>
+    <circle cx="760" cy="430" r="14"/><circle cx="690" cy="590" r="16"/>
+  </g>
+  <text x="56" y="756" fill="#c7f9cc" font-family="sans-serif" font-size="22" font-weight="600" letter-spacing="4" opacity="0.85">KHU RUNG DOM DOM</text>
+</svg>

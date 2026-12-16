@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <radialGradient id="nebula" cx="45%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#ffb703"/>
+      <stop offset="28%" stop-color="#fb8500"/>
+      <stop offset="58%" stop-color="#7209b7"/>
+      <stop offset="100%" stop-color="#03071e"/>
+    </radialGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4cc9f0"/>
+      <stop offset="55%" stop-color="#4361ee"/>
+      <stop offset="100%" stop-color="#1b065e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#nebula)"/>
+  <!-- Orbit rings -->
+  <ellipse cx="620" cy="400" rx="420" ry="110" transform="rotate(-18 620 400)" fill="none" stroke="#ffd166" stroke-width="5" opacity="0.55"/>
+  <ellipse cx="620" cy="400" rx="340" ry="84" transform="rotate(-18 620 400)" fill="none" stroke="#90e0ef" stroke-width="3" opacity="0.65"/>
+  <!-- Main Planet -->
+  <circle cx="620" cy="400" r="165" fill="url(#planet)"/>
+  <path d="M460 365 Q620 430 780 350" fill="none" stroke="#caf0f8" stroke-width="10" opacity="0.35"/>
+  <path d="M475 435 Q620 490 770 420" fill="none" stroke="#ffd166" stroke-width="7" opacity="0.4"/>
+  <!-- Foreground Ring Arc -->
+  <path d="M235 530 C390 615, 860 450, 1005 270" fill="none" stroke="#ffd166" stroke-width="7" opacity="0.8"/>
+  <!-- Small Moon -->
+  <circle cx="280" cy="230" r="46" fill="#ff9f1c"/>
+  <circle cx="295" cy="215" r="36" fill="#ffbf69" opacity="0.6"/>
+  <!-- Stars -->
+  <g fill="#ffffff">
+    <circle cx="150" cy="140" r="3"/><circle cx="980" cy="120" r="3.5"/><circle cx="1050" cy="560" r="2.8"/>
+    <circle cx="190" cy="620" r="2.5"/><circle cx="880" cy="670" r="3"/><circle cx="480" cy="120" r="2.2"/>
+  </g>
+  <text x="56" y="756" fill="#ffd166" font-family="sans-serif" font-size="22" font-weight="700" letter-spacing="4" opacity="0.9">HANH TRINH VU TRU</text>
+</svg>

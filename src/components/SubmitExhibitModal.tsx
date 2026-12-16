@@ -1,0 +1,491 @@
+"use client";
+
+import { useState } from "react";
+import JSZip from "jszip";
+import {
+  FileCode2,
+  FolderArchive,
+  Globe,
+  Image as ImageIcon,
+  Upload,
+  X,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
+import { Exhibit, ExhibitType } from "@/lib/types";
+
+interface SubmitExhibitModalProps {
+  open: boolean;
+  roomCode: string;
+  submissionsOpen: boolean;
+  onClose: () => void;
+  onSubmitted: (exhibit: Exhibit) => void;
+}
+
+const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
+
+const TABS: {
+  id: ExhibitType;
+  label: string;
+  hint: string;
+  icon: typeof Globe;
+}[] = [
+  {
+    id: "web-link",
+    label: "Link Web",
+    hint: "Dán URL trang web đã đăng (Vercel, Netlify, GitHub Pages...)",
+    icon: Globe,
+  },
+  {
+    id: "html-file",
+    label: "File HTML",
+    hint: "Tải lên 1 tệp .html chứa toàn bộ mã nguồn trang web",
+    icon: FileCode2,
+  },
+  {
+    id: "zip-web",
+    label: "Gói ZIP Web",
+    hint: "Tải lên tệp .zip chứa index.html, CSS, JS, hình ảnh",
+    icon: FolderArchive,
+  },
+  {
+    id: "digital-art",
+    label: "Tranh kỹ thuật số",
+    hint: "Tải lên tác phẩm vẽ (PNG, JPG, WEBP, SVG)",
+    icon: ImageIcon,
+  },
+];
+
+async function maybeCompressImage(file: File): Promise<File> {
+  if (
+    file.size <= 3.6 * 1024 * 1024 ||
+    file.type === "image/svg+xml" ||
+    file.type === "image/gif"
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const maxDim = 2048;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          resolve(
+            new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
+              type: "image/jpeg",
+            })
+          );
+        },
+        "image/jpeg",
+        0.88
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
+export function SubmitExhibitModal({
+  open,
+  roomCode,
+  submissionsOpen,
+  onClose,
+  onSubmitted,
+}: SubmitExhibitModalProps) {
+  const [type, setType] = useState<ExhibitType>("web-link");
+  const [title, setTitle] = useState("");
+  const [studentName, setStudentName] = useState("");
+  const [studentClass, setStudentClass] = useState("");
+  const [description, setDescription] = useState("");
+  const [externalUrl, setExternalUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [thumbnail, setThumbnail] = useState<File | null>(null);
+
+  const [zipPreview, setZipPreview] = useState<{
+    fileCount: number;
+    entryHtml: string | null;
+    warning?: string;
+  } | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  async function handleFileSelect(selected: File | null) {
+    setError(null);
+    setZipPreview(null);
+    setFile(selected);
+
+    if (!selected) return;
+
+    if (type === "zip-web") {
+      if (selected.size > MAX_BYTES) {
+        setZipPreview({
+          fileCount: 0,
+          entryHtml: null,
+          warning: `Tệp ZIP nặng ${(selected.size / 1024 / 1024).toFixed(2)} MB (vượt quá giới hạn 4 MB).`,
+        });
+        return;
+      }
+
+      try {
+        const zip = await JSZip.loadAsync(selected);
+        const entries = Object.values(zip.files).filter(
+          (e) =>
+            !e.dir &&
+            !e.name.startsWith("__MACOSX/") &&
+            !e.name.endsWith(".DS_Store")
+        );
+        const htmls = entries
+          .map((e) => e.name)
+          .filter((n) => n.toLowerCase().endsWith(".html") || n.toLowerCase().endsWith(".htm"));
+
+        const entryHtml =
+          htmls.find((n) => n.toLowerCase().endsWith("index.html")) ??
+          htmls[0] ??
+          null;
+
+        setZipPreview({
+          fileCount: entries.length,
+          entryHtml,
+          warning: !entryHtml
+            ? "Không tìm thấy tệp .html nào trong file ZIP!"
+            : entries.length > 80
+              ? `Có ${entries.length} tệp (giới hạn tối đa 80 tệp, hãy bỏ node_modules nếu có).`
+              : undefined,
+        });
+      } catch {
+        setZipPreview({
+          fileCount: 0,
+          entryHtml: null,
+          warning: "Không thể đọc nội dung tệp ZIP.",
+        });
+      }
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!submissionsOpen) return;
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const fd = new FormData();
+      fd.append("type", type);
+      fd.append("title", title);
+      fd.append("studentName", studentName);
+      fd.append("studentClass", studentClass);
+      fd.append("description", description);
+
+      if (type === "web-link") {
+        fd.append("externalUrl", externalUrl);
+      } else {
+        if (!file) {
+          setError("Vui lòng chọn tệp tác phẩm để tải lên.");
+          setSubmitting(false);
+          return;
+        }
+        const finalFile =
+          type === "digital-art" ? await maybeCompressImage(file) : file;
+        if (finalFile.size > MAX_BYTES) {
+          setError("Tệp tải lên vượt quá giới hạn 4 MB.");
+          setSubmitting(false);
+          return;
+        }
+        fd.append("file", finalFile);
+      }
+
+      if (thumbnail && type !== "digital-art") {
+        const finalThumb = await maybeCompressImage(thumbnail);
+        fd.append("thumbnail", finalThumb);
+      }
+
+      const res = await fetch(`/api/rooms/${roomCode}/exhibits`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Không thể gửi tác phẩm.");
+        setSubmitting(false);
+        return;
+      }
+
+      const exhibit = data.exhibit as Exhibit;
+      // Reset fields
+      setTitle("");
+      setDescription("");
+      setExternalUrl("");
+      setFile(null);
+      setThumbnail(null);
+      setZipPreview(null);
+      onSubmitted(exhibit);
+      onClose();
+    } catch {
+      setError("Lỗi kết nối máy chủ khi tải lên tác phẩm.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl">
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+          aria-label="Đóng"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
+        <div className="mb-5">
+          <h2 className="font-display text-xl font-bold text-white">
+            Nộp tác phẩm vào phòng {roomCode}
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Chọn hình thức trưng bày: Link trang web, file HTML, gói ZIP dự án web hoặc tranh kỹ thuật số
+          </p>
+        </div>
+
+        {!submissionsOpen ? (
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+            Giáo viên hiện đang tạm khóa chức năng nộp tác phẩm cho phòng trưng bày này.
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Type Tabs */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = type === tab.id;
+                return (
+                  <button
+                    type="button"
+                    key={tab.id}
+                    onClick={() => {
+                      setType(tab.id);
+                      setFile(null);
+                      setZipPreview(null);
+                      setError(null);
+                    }}
+                    className={`flex flex-col items-center gap-1.5 rounded-xl border px-3 py-3 text-center transition ${
+                      active
+                        ? "border-amber-400 bg-amber-400/15 text-amber-200"
+                        : "border-white/10 bg-slate-950/50 text-slate-400 hover:border-white/25 hover:text-slate-200"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="text-xs font-semibold">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2 text-xs text-slate-300">
+              {TABS.find((t) => t.id === type)?.hint}
+            </p>
+
+            {/* Student info */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Họ tên học sinh *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                  placeholder="VD: Nguyễn Minh Khang"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Lớp / Nhóm
+                </label>
+                <input
+                  type="text"
+                  value={studentClass}
+                  onChange={(e) => setStudentClass(e.target.value)}
+                  placeholder="VD: 10A2"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Tên tác phẩm *
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="VD: Game Hứng Sao HTML5 / Hoàng Hôn Thành Phố"
+                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            {/* Type-specific payload */}
+            {type === "web-link" ? (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Đường dẫn trang web (URL) *
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                  placeholder="https://my-project.vercel.app"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  {type === "html-file"
+                    ? "Chọn tệp .html (tối đa 4 MB) *"
+                    : type === "zip-web"
+                      ? "Chọn tệp .zip dự án web (tối đa 4 MB) *"
+                      : "Chọn tệp tranh kỹ thuật số (PNG, JPG, WEBP, SVG) *"}
+                </label>
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/25 bg-slate-950/60 px-4 py-5 text-center transition hover:border-amber-400/60 hover:bg-slate-950">
+                  <Upload className="h-6 w-6 text-amber-300" />
+                  <span className="text-sm font-medium text-slate-200">
+                    {file ? file.name : "Bấm để chọn tệp từ thiết bị"}
+                  </span>
+                  {file && (
+                    <span className="text-xs text-slate-400">
+                      {(file.size / 1024).toFixed(1)} KB
+                    </span>
+                  )}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept={
+                      type === "html-file"
+                        ? ".html,.htm"
+                        : type === "zip-web"
+                          ? ".zip"
+                          : "image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    }
+                    onChange={(e) =>
+                      handleFileSelect(e.target.files?.[0] ?? null)
+                    }
+                  />
+                </label>
+
+                {zipPreview && (
+                  <div
+                    className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      zipPreview.warning
+                        ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                    }`}
+                  >
+                    {zipPreview.warning ? (
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    )}
+                    <div>
+                      {zipPreview.warning ? (
+                        <p>{zipPreview.warning}</p>
+                      ) : (
+                        <p>
+                          Hợp lệ: phát hiện {zipPreview.fileCount} tệp — trang chính:{" "}
+                          <code className="font-semibold">{zipPreview.entryHtml}</code>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {type !== "digital-art" && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Ảnh chụp minh họa khung tranh 3D (không bắt buộc — nếu bỏ trống sẽ tự tạo khung xem trước)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setThumbnail(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/20"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Giới thiệu về tác phẩm
+              </label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Ý tưởng thực hiện, công nghệ sử dụng hoặc hướng dẫn tương tác..."
+                className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            {error && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-200">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || Boolean(zipPreview?.warning)}
+                className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+              >
+                {submitting ? "Đang tải lên..." : "Treo lên phòng triển lãm"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

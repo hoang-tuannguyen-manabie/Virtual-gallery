@@ -1,0 +1,960 @@
+import * as THREE from "three";
+import { Exhibit, RoomTheme } from "../types";
+import { computeHallLayout, ExhibitPlacement, HallDimensions } from "./layout";
+import {
+  createBannerTexture,
+  createFloorTexture,
+  createPlaqueTexture,
+  createWallTexture,
+  createWebPreviewTexture,
+} from "./textures";
+
+export interface VisitorPose {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface HoverExhibitInfo {
+  exhibit: Exhibit;
+  screenX: number;
+  screenY: number;
+}
+
+export interface GalleryEngineCallbacks {
+  onSelectExhibit: (exhibit: Exhibit) => void;
+  onHoverExhibit?: (info: HoverExhibitInfo | null) => void;
+  onPoseChange?: (pose: VisitorPose) => void;
+  onPointerLockChange?: (locked: boolean) => void;
+}
+
+interface ExhibitMeshEntry {
+  exhibit: Exhibit;
+  placement: ExhibitPlacement;
+  group: THREE.Group;
+  hitMesh: THREE.Mesh;
+  glowMesh: THREE.Mesh;
+}
+
+export class GalleryEngine {
+  private container: HTMLElement;
+  private callbacks: GalleryEngineCallbacks;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private renderer: THREE.WebGLRenderer;
+  private raycaster = new THREE.Raycaster();
+  private textureLoader = new THREE.TextureLoader();
+
+  private roomGroup = new THREE.Group();
+  private exhibitsGroup = new THREE.Group();
+  private disposables: { dispose: () => void }[] = [];
+  private exhibitEntries: ExhibitMeshEntry[] = [];
+  private hitMeshes: THREE.Object3D[] = [];
+  private floorMesh: THREE.Mesh | null = null;
+  private targetRing: THREE.Mesh | null = null;
+  private targetRingTimer = 0;
+
+  private roomTitle: string;
+  private teacherName: string;
+  private roomCode: string;
+  private theme: RoomTheme;
+  private exhibits: Exhibit[];
+  private layout: HallDimensions;
+
+  // Navigation state
+  private yaw = 0;
+  private pitch = 0;
+  private keys = new Set<string>();
+  private virtualMove = { forward: 0, strafe: 0 };
+  private velocity = new THREE.Vector3();
+  private glideTarget: { x: number; z: number; yaw?: number; pitch?: number } | null = null;
+  private pointerDownPos: { x: number; y: number } | null = null;
+  private isDragging = false;
+  private dragMoved = false;
+  private lastPointer = { x: 0, y: 0 };
+  private hoveredId: string | null = null;
+  private pointerNDC = new THREE.Vector2(-99, -99);
+  private pointerClient = { x: 0, y: 0 };
+
+  private animFrameId = 0;
+  private clock = new THREE.Clock();
+  private lastPoseEmit = 0;
+  private resizeObserver: ResizeObserver;
+  private disposed = false;
+
+  constructor(
+    container: HTMLElement,
+    options: {
+      roomCode: string;
+      roomTitle: string;
+      teacherName: string;
+      theme: RoomTheme;
+      exhibits: Exhibit[];
+    },
+    callbacks: GalleryEngineCallbacks
+  ) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.roomCode = options.roomCode;
+    this.roomTitle = options.roomTitle;
+    this.teacherName = options.teacherName;
+    this.theme = options.theme;
+    this.exhibits = options.exhibits;
+    this.layout = computeHallLayout(this.exhibits);
+
+    this.textureLoader.setCrossOrigin("anonymous");
+
+    this.scene = new THREE.Scene();
+    const width = Math.max(container.clientWidth, 320);
+    const height = Math.max(container.clientHeight, 240);
+
+    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.1, 140);
+    this.camera.rotation.order = "YXZ";
+    this.resetCameraPosition();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(width, height);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene.add(this.roomGroup);
+    this.scene.add(this.exhibitsGroup);
+
+    this.createTargetRing();
+    this.rebuildScene();
+
+    this.bindEvents();
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(container);
+
+    this.animate();
+  }
+
+  private resetCameraPosition(): void {
+    const startZ = this.layout.length / 2 - 2.6;
+    this.camera.position.set(0, 1.68, startZ);
+    this.yaw = 0;
+    this.pitch = 0;
+    this.camera.rotation.set(0, 0, 0);
+    this.glideTarget = null;
+  }
+
+  public resetView(): void {
+    this.resetCameraPosition();
+  }
+
+  public setTheme(theme: RoomTheme): void {
+    if (this.theme === theme) return;
+    this.theme = theme;
+    this.rebuildScene();
+  }
+
+  public setRoomMeta(title: string, teacherName: string): void {
+    this.roomTitle = title;
+    this.teacherName = teacherName;
+    this.rebuildScene();
+  }
+
+  public setExhibits(exhibits: Exhibit[]): void {
+    this.exhibits = exhibits;
+    this.layout = computeHallLayout(this.exhibits);
+    this.rebuildScene();
+  }
+
+  public setVirtualMove(forward: number, strafe: number): void {
+    this.virtualMove.forward = forward;
+    this.virtualMove.strafe = strafe;
+    if (forward !== 0 || strafe !== 0) {
+      this.glideTarget = null;
+    }
+  }
+
+  public focusExhibit(exhibitId: string): void {
+    const entry = this.exhibitEntries.find((e) => e.exhibit.id === exhibitId);
+    if (!entry) return;
+    this.glideTarget = {
+      x: entry.placement.viewX,
+      z: entry.placement.viewZ,
+      yaw: entry.placement.viewYaw,
+      pitch: 0.04,
+    };
+  }
+
+  public togglePointerLock(): void {
+    if (document.pointerLockElement === this.renderer.domElement) {
+      document.exitPointerLock();
+    } else {
+      this.renderer.domElement.requestPointerLock?.();
+    }
+  }
+
+  private track<T extends { dispose: () => void }>(item: T): T {
+    this.disposables.push(item);
+    return item;
+  }
+
+  private clearGroup(group: THREE.Group): void {
+    while (group.children.length > 0) {
+      group.remove(group.children[0]);
+    }
+  }
+
+  private disposeTracked(): void {
+    for (const d of this.disposables) {
+      try {
+        d.dispose();
+      } catch {
+        // ignore
+      }
+    }
+    this.disposables = [];
+  }
+
+  private createTargetRing(): void {
+    const geo = new THREE.RingGeometry(0.22, 0.34, 32);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+    });
+    this.targetRing = new THREE.Mesh(geo, mat);
+    this.targetRing.position.y = 0.02;
+    this.scene.add(this.targetRing);
+  }
+
+  private rebuildScene(): void {
+    this.clearGroup(this.roomGroup);
+    this.clearGroup(this.exhibitsGroup);
+    this.disposeTracked();
+    this.exhibitEntries = [];
+    this.hitMeshes = [];
+    this.floorMesh = null;
+
+    const { width, length, height, placements, benches } = this.layout;
+    const halfW = width / 2;
+    const halfL = length / 2;
+
+    // Background & atmospheric fog
+    const bgHex =
+      this.theme === "cyberpunk"
+        ? 0x060913
+        : this.theme === "classic"
+          ? 0x0e1d19
+          : 0x161922;
+    this.scene.background = new THREE.Color(bgHex);
+    this.scene.fog = new THREE.FogExp2(bgHex, 0.014);
+
+    // Lighting setup
+    const ambientColor =
+      this.theme === "cyberpunk"
+        ? 0x7dd3fc
+        : this.theme === "classic"
+          ? 0xfef3c7
+          : 0xffffff;
+    const ambientIntensity = this.theme === "cyberpunk" ? 0.65 : 0.85;
+    const ambient = new THREE.AmbientLight(ambientColor, ambientIntensity);
+    this.roomGroup.add(ambient);
+
+    const hemi = new THREE.HemisphereLight(
+      this.theme === "cyberpunk" ? 0x38bdf8 : 0xfffbeb,
+      this.theme === "cyberpunk" ? 0x312e81 : 0x475569,
+      0.55
+    );
+    this.roomGroup.add(hemi);
+
+    // Overhead area ceiling lights along the aisle
+    const numCeilingLights = Math.max(2, Math.round(length / 7));
+    for (let i = 0; i < numCeilingLights; i++) {
+      const lz = -halfL + 4 + (i * (length - 8)) / Math.max(1, numCeilingLights - 1);
+      const pLight = new THREE.PointLight(
+        this.theme === "cyberpunk"
+          ? i % 2 === 0
+            ? 0x22d3ee
+            : 0xc084fc
+          : 0xfff4e0,
+        this.theme === "cyberpunk" ? 18 : 22,
+        24,
+        1.5
+      );
+      pLight.position.set(0, height - 0.55, lz);
+      this.roomGroup.add(pLight);
+
+      // Visual ceiling luminaire bar
+      const barGeo = this.track(new THREE.BoxGeometry(3.8, 0.08, 0.45));
+      const barMat = this.track(
+        new THREE.MeshBasicMaterial({
+          color:
+            this.theme === "cyberpunk"
+              ? i % 2 === 0
+                ? 0x22d3ee
+                : 0xa855f7
+              : 0xfff8e7,
+        })
+      );
+      const bar = new THREE.Mesh(barGeo, barMat);
+      bar.position.set(0, height - 0.06, lz);
+      this.roomGroup.add(bar);
+    }
+
+    // Floor
+    const floorTex = this.track(createFloorTexture(this.theme));
+    floorTex.repeat.set(Math.round(width / 2), Math.round(length / 2));
+    const floorGeo = this.track(new THREE.PlaneGeometry(width, length));
+    const floorMat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        roughness: this.theme === "cyberpunk" ? 0.28 : 0.62,
+        metalness: this.theme === "cyberpunk" ? 0.35 : 0.05,
+      })
+    );
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.roomGroup.add(floor);
+    this.floorMesh = floor;
+
+    // Ceiling
+    const ceilingGeo = this.track(new THREE.PlaneGeometry(width, length));
+    const ceilingMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color:
+          this.theme === "cyberpunk"
+            ? 0x070a14
+            : this.theme === "classic"
+              ? 0x10211d
+              : 0xd6d3cb,
+        roughness: 0.9,
+      })
+    );
+    const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = height;
+    this.roomGroup.add(ceiling);
+
+    // Walls
+    const wallTex = this.track(createWallTexture(this.theme));
+    const sideWallMat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: wallTex,
+        roughness: this.theme === "cyberpunk" ? 0.5 : 0.85,
+        metalness: this.theme === "cyberpunk" ? 0.25 : 0.02,
+      })
+    );
+    const endWallMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color:
+          this.theme === "cyberpunk"
+            ? 0x0d1326
+            : this.theme === "classic"
+              ? 0x142b26
+              : 0xe3dfd6,
+        roughness: 0.85,
+      })
+    );
+
+    // Left Wall
+    const sideGeo = this.track(new THREE.PlaneGeometry(length, height));
+    const leftWall = new THREE.Mesh(sideGeo, sideWallMat);
+    leftWall.position.set(-halfW, height / 2, 0);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.receiveShadow = true;
+    this.roomGroup.add(leftWall);
+
+    // Right Wall
+    const rightWall = new THREE.Mesh(sideGeo, sideWallMat);
+    rightWall.position.set(halfW, height / 2, 0);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.receiveShadow = true;
+    this.roomGroup.add(rightWall);
+
+    // Back Wall & Front Entrance Wall
+    const endGeo = this.track(new THREE.PlaneGeometry(width, height));
+    const backWall = new THREE.Mesh(endGeo, endWallMat);
+    backWall.position.set(0, height / 2, -halfL);
+    backWall.receiveShadow = true;
+    this.roomGroup.add(backWall);
+
+    const frontWall = new THREE.Mesh(endGeo, endWallMat);
+    frontWall.position.set(0, height / 2, halfL);
+    frontWall.rotation.y = Math.PI;
+    this.roomGroup.add(frontWall);
+
+    // Trim / Neon accent strips along walls
+    const trimColor =
+      this.theme === "cyberpunk"
+        ? 0x22d3ee
+        : this.theme === "classic"
+          ? 0xb8933c
+          : 0x334155;
+    const trimMat = this.track(
+      this.theme === "cyberpunk"
+        ? new THREE.MeshBasicMaterial({ color: trimColor })
+        : new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.4, metalness: 0.3 })
+    );
+    const sideBaseGeo = this.track(new THREE.BoxGeometry(0.08, 0.14, length));
+    const leftBase = new THREE.Mesh(sideBaseGeo, trimMat);
+    leftBase.position.set(-halfW + 0.04, 0.07, 0);
+    const rightBase = new THREE.Mesh(sideBaseGeo, trimMat);
+    rightBase.position.set(halfW - 0.04, 0.07, 0);
+    this.roomGroup.add(leftBase, rightBase);
+
+    // Room Title Banner on Back Wall (upper header) & Front Entrance Wall
+    const bannerTex = this.track(
+      createBannerTexture(this.roomTitle, this.teacherName, this.roomCode, this.theme)
+    );
+    const bannerGeo = this.track(new THREE.PlaneGeometry(5.6, 1.4));
+    const bannerMat = this.track(
+      new THREE.MeshBasicMaterial({ map: bannerTex })
+    );
+    const backBanner = new THREE.Mesh(bannerGeo, bannerMat);
+    backBanner.position.set(0, height - 1.1, -halfL + 0.04);
+    this.roomGroup.add(backBanner);
+
+    const frontBanner = new THREE.Mesh(bannerGeo, bannerMat);
+    frontBanner.position.set(0, 2.75, halfL - 0.04);
+    frontBanner.rotation.y = Math.PI;
+    this.roomGroup.add(frontBanner);
+
+    // Central Museum Benches
+    const benchTopMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color:
+          this.theme === "cyberpunk"
+            ? 0x1e293b
+            : this.theme === "classic"
+              ? 0x3e2214
+              : 0xd6cfc2,
+        roughness: 0.45,
+      })
+    );
+    const benchLegMat = this.track(
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+    );
+    const benchTopGeo = this.track(new THREE.BoxGeometry(1.1, 0.1, 2.5));
+    const benchLegGeo = this.track(new THREE.BoxGeometry(0.85, 0.42, 0.18));
+
+    for (const b of benches) {
+      const benchGroup = new THREE.Group();
+      benchGroup.position.set(b.x, 0, b.z);
+      const top = new THREE.Mesh(benchTopGeo, benchTopMat);
+      top.position.y = 0.47;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      const leg1 = new THREE.Mesh(benchLegGeo, benchLegMat);
+      leg1.position.set(0, 0.21, -0.9);
+      const leg2 = new THREE.Mesh(benchLegGeo, benchLegMat);
+      leg2.position.set(0, 0.21, 0.9);
+      benchGroup.add(top, leg1, leg2);
+      this.roomGroup.add(benchGroup);
+    }
+
+    // Build Exhibits
+    for (const placement of placements) {
+      this.buildExhibitMesh(placement);
+    }
+  }
+
+  private buildExhibitMesh(placement: ExhibitPlacement): void {
+    const { exhibit, x, y, z, rotY } = placement;
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.y = rotY;
+
+    const frameW = 2.76;
+    const frameH = 1.84;
+
+    const frameColor =
+      this.theme === "classic"
+        ? 0xc49b3d
+        : this.theme === "cyberpunk"
+          ? 0x1e293b
+          : 0x1f2937;
+
+    // Outer beveled-look frame
+    const frameGeo = this.track(new THREE.BoxGeometry(frameW, frameH, 0.1));
+    const frameMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: frameColor,
+        roughness: this.theme === "classic" ? 0.32 : 0.45,
+        metalness: this.theme === "classic" ? 0.72 : 0.3,
+      })
+    );
+    const frame = new THREE.Mesh(frameGeo, frameMat);
+    frame.castShadow = true;
+    group.add(frame);
+
+    // Inner matte board
+    const matGeo = this.track(new THREE.PlaneGeometry(2.54, 1.62));
+    const matMat = this.track(
+      new THREE.MeshStandardMaterial({
+        color: this.theme === "cyberpunk" ? 0x090d1a : 0xf8fafc,
+        roughness: 0.9,
+      })
+    );
+    const matBoard = new THREE.Mesh(matGeo, matMat);
+    matBoard.position.z = 0.052;
+    group.add(matBoard);
+
+    // Glow border (shown on hover)
+    const glowGeo = this.track(new THREE.BoxGeometry(frameW + 0.14, frameH + 0.14, 0.04));
+    const glowColor =
+      this.theme === "cyberpunk"
+        ? 0x22d3ee
+        : this.theme === "classic"
+          ? 0xfacc15
+          : 0xf59e0b;
+    const glowMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: glowColor,
+        transparent: true,
+        opacity: 0,
+      })
+    );
+    const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+    glowMesh.position.z = -0.02;
+    group.add(glowMesh);
+
+    // Artwork Canvas Plane
+    const artW = 2.36;
+    const artH = 1.44;
+    const artGeo = this.track(new THREE.PlaneGeometry(artW, artH));
+    const fallbackTex = this.track(createWebPreviewTexture(exhibit, this.theme));
+    const artMat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: fallbackTex,
+        roughness: 0.4,
+        metalness: 0.02,
+      })
+    );
+    const artPlane = new THREE.Mesh(artGeo, artMat);
+    artPlane.position.z = 0.058;
+    artPlane.userData = { exhibitId: exhibit.id };
+    group.add(artPlane);
+
+    // Load real image texture for Digital Art or custom Thumbnail
+    const imgSrc =
+      exhibit.type === "digital-art" ? exhibit.imageUrl : exhibit.thumbnailUrl;
+    if (imgSrc) {
+      this.textureLoader.load(
+        imgSrc,
+        (loadedTex) => {
+          if (this.disposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          this.track(loadedTex);
+          artMat.map = loadedTex;
+          artMat.needsUpdate = true;
+
+          // Preserve natural image aspect ratio inside matte area
+          const img = loadedTex.image as { width?: number; height?: number } | undefined;
+          if (img?.width && img?.height) {
+            const imgAspect = img.width / img.height;
+            const maxAspect = artW / artH;
+            if (imgAspect > maxAspect) {
+              artPlane.scale.set(1, maxAspect / imgAspect, 1);
+            } else {
+              artPlane.scale.set(imgAspect / maxAspect, 1, 1);
+            }
+          }
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback preview texture on error
+        }
+      );
+    }
+
+    // Museum Wall Plaque below the frame
+    const plaqueTex = this.track(createPlaqueTexture(exhibit, this.theme));
+    const plaqueGeo = this.track(new THREE.PlaneGeometry(1.05, 0.37));
+    const plaqueMat = this.track(
+      new THREE.MeshBasicMaterial({ map: plaqueTex })
+    );
+    const plaque = new THREE.Mesh(plaqueGeo, plaqueMat);
+    plaque.position.set(0, -1.22, 0.03);
+    group.add(plaque);
+
+    // Dedicated gallery spotlight bar above each frame
+    const sconceGeo = this.track(new THREE.BoxGeometry(0.7, 0.05, 0.16));
+    const sconceMat = this.track(
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 })
+    );
+    const sconce = new THREE.Mesh(sconceGeo, sconceMat);
+    sconce.position.set(0, frameH / 2 + 0.25, 0.25);
+    group.add(sconce);
+
+    const bulbGeo = this.track(new THREE.PlaneGeometry(0.56, 0.06));
+    const bulbMat = this.track(
+      new THREE.MeshBasicMaterial({
+        color: this.theme === "cyberpunk" ? 0x67e8f9 : 0xfff3c4,
+      })
+    );
+    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+    bulb.rotation.x = Math.PI / 2;
+    bulb.position.set(0, frameH / 2 + 0.22, 0.25);
+    group.add(bulb);
+
+    this.exhibitsGroup.add(group);
+    this.hitMeshes.push(artPlane);
+    this.exhibitEntries.push({
+      exhibit,
+      placement,
+      group,
+      hitMesh: artPlane,
+      glowMesh,
+    });
+  }
+
+  private bindEvents(): void {
+    const dom = this.renderer.domElement;
+
+    dom.addEventListener("pointerdown", this.onPointerDown);
+    window.addEventListener("pointermove", this.onPointerMove);
+    window.addEventListener("pointerup", this.onPointerUp);
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    document.addEventListener("pointerlockchange", this.onPointerLockChange);
+  }
+
+  private unbindEvents(): void {
+    const dom = this.renderer.domElement;
+    dom.removeEventListener("pointerdown", this.onPointerDown);
+    window.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    document.removeEventListener("pointerlockchange", this.onPointerLockChange);
+  }
+
+  private onPointerLockChange = (): void => {
+    const locked = document.pointerLockElement === this.renderer.domElement;
+    this.callbacks.onPointerLockChange?.(locked);
+  };
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    const active = document.activeElement;
+    if (
+      active &&
+      (active.tagName === "INPUT" ||
+        active.tagName === "TEXTAREA" ||
+        active.tagName === "SELECT")
+    ) {
+      return;
+    }
+    this.keys.add(e.code);
+    if (
+      [
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+      ].includes(e.code)
+    ) {
+      this.glideTarget = null;
+    }
+  };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    this.keys.delete(e.code);
+  };
+
+  private onPointerDown = (e: PointerEvent): void => {
+    this.isDragging = true;
+    this.dragMoved = false;
+    this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    this.lastPointer = { x: e.clientX, y: e.clientY };
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerClient = { x: e.clientX, y: e.clientY };
+    this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    if (document.pointerLockElement === this.renderer.domElement) {
+      this.yaw -= e.movementX * 0.0022;
+      this.pitch = THREE.MathUtils.clamp(
+        this.pitch - e.movementY * 0.0022,
+        -1.05,
+        1.05
+      );
+      return;
+    }
+
+    if (this.isDragging) {
+      const dx = e.clientX - this.lastPointer.x;
+      const dy = e.clientY - this.lastPointer.y;
+      this.lastPointer = { x: e.clientX, y: e.clientY };
+
+      if (
+        this.pointerDownPos &&
+        Math.hypot(
+          e.clientX - this.pointerDownPos.x,
+          e.clientY - this.pointerDownPos.y
+        ) > 6
+      ) {
+        this.dragMoved = true;
+      }
+
+      this.yaw += dx * 0.0032;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.0028, -1.05, 1.05);
+      this.glideTarget = null;
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (!this.isDragging) return;
+    this.isDragging = false;
+
+    const wasClick = !this.dragMoved;
+    this.pointerDownPos = null;
+    if (!wasClick) return;
+
+    // Ignore clicks outside canvas
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    ) {
+      return;
+    }
+
+    this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+
+    const artHits = this.raycaster.intersectObjects(this.hitMeshes, false);
+    if (artHits.length > 0) {
+      const id = artHits[0].object.userData?.exhibitId as string | undefined;
+      if (id) {
+        const entry = this.exhibitEntries.find((en) => en.exhibit.id === id);
+        if (entry) {
+          this.focusExhibit(id);
+          this.callbacks.onSelectExhibit(entry.exhibit);
+          return;
+        }
+      }
+    }
+
+    // Floor click-to-walk
+    if (this.floorMesh) {
+      const floorHits = this.raycaster.intersectObject(this.floorMesh, false);
+      if (floorHits.length > 0) {
+        const pt = floorHits[0].point;
+        const clamped = this.clampToRoom(pt.x, pt.z);
+        this.glideTarget = { x: clamped.x, z: clamped.z };
+        if (this.targetRing) {
+          this.targetRing.position.set(clamped.x, 0.025, clamped.z);
+          this.targetRingTimer = 1.0;
+        }
+      }
+    }
+  };
+
+  private clampToRoom(x: number, z: number): { x: number; z: number } {
+    const marginX = this.layout.width / 2 - 1.05;
+    const marginZ = this.layout.length / 2 - 1.05;
+    let cx = THREE.MathUtils.clamp(x, -marginX, marginX);
+    let cz = THREE.MathUtils.clamp(z, -marginZ, marginZ);
+
+    // Gentle bench push-out collision
+    for (const b of this.layout.benches) {
+      const dx = cx - b.x;
+      const dz = cz - b.z;
+      const halfBX = 0.85;
+      const halfBZ = 1.55;
+      if (Math.abs(dx) < halfBX && Math.abs(dz) < halfBZ) {
+        if (halfBX - Math.abs(dx) < halfBZ - Math.abs(dz)) {
+          cx = b.x + (dx >= 0 ? halfBX : -halfBX);
+        } else {
+          cz = b.z + (dz >= 0 ? halfBZ : -halfBZ);
+        }
+      }
+    }
+
+    return { x: cx, z: cz };
+  }
+
+  private updateHover(): void {
+    if (document.pointerLockElement === this.renderer.domElement) {
+      this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    } else {
+      this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    }
+
+    const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
+    const hitId =
+      hits.length > 0
+        ? (hits[0].object.userData?.exhibitId as string | undefined) ?? null
+        : null;
+
+    if (hitId !== this.hoveredId) {
+      this.hoveredId = hitId;
+      this.renderer.domElement.style.cursor = hitId ? "pointer" : "grab";
+    }
+
+    for (const entry of this.exhibitEntries) {
+      const mat = entry.glowMesh.material as THREE.MeshBasicMaterial;
+      const targetOpacity = entry.exhibit.id === this.hoveredId ? 0.65 : 0;
+      mat.opacity += (targetOpacity - mat.opacity) * 0.2;
+    }
+
+    if (this.hoveredId) {
+      const entry = this.exhibitEntries.find(
+        (e) => e.exhibit.id === this.hoveredId
+      );
+      if (entry) {
+        this.callbacks.onHoverExhibit?.({
+          exhibit: entry.exhibit,
+          screenX: this.pointerClient.x,
+          screenY: this.pointerClient.y,
+        });
+        return;
+      }
+    }
+    this.callbacks.onHoverExhibit?.(null);
+  }
+
+  private animate = (): void => {
+    if (this.disposed) return;
+    this.animFrameId = requestAnimationFrame(this.animate);
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    // Keyboard & virtual joystick movement
+    let forward = this.virtualMove.forward;
+    let strafe = this.virtualMove.strafe;
+    if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) forward += 1;
+    if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) forward -= 1;
+    if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) strafe += 1;
+    if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) strafe -= 1;
+
+    const speed = 5.4;
+    if (forward !== 0 || strafe !== 0) {
+      const dirF = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+      const dirR = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      const move = new THREE.Vector3()
+        .addScaledVector(dirF, forward)
+        .addScaledVector(dirR, strafe);
+      if (move.lengthSq() > 1) move.normalize();
+      this.velocity.lerp(move.multiplyScalar(speed), 1 - Math.exp(-10 * dt));
+    } else {
+      this.velocity.lerp(new THREE.Vector3(0, 0, 0), 1 - Math.exp(-12 * dt));
+    }
+
+    if (this.velocity.lengthSq() > 0.0005) {
+      const next = this.clampToRoom(
+        this.camera.position.x + this.velocity.x * dt,
+        this.camera.position.z + this.velocity.z * dt
+      );
+      this.camera.position.x = next.x;
+      this.camera.position.z = next.z;
+    }
+
+    // Smooth glide to clicked floor or focused artwork
+    if (this.glideTarget) {
+      const lerpFactor = 1 - Math.exp(-5.5 * dt);
+      this.camera.position.x = THREE.MathUtils.lerp(
+        this.camera.position.x,
+        this.glideTarget.x,
+        lerpFactor
+      );
+      this.camera.position.z = THREE.MathUtils.lerp(
+        this.camera.position.z,
+        this.glideTarget.z,
+        lerpFactor
+      );
+
+      if (this.glideTarget.yaw !== undefined) {
+        // Shortest angular interpolation
+        let diff = this.glideTarget.yaw - this.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        this.yaw += diff * lerpFactor;
+      }
+      if (this.glideTarget.pitch !== undefined) {
+        this.pitch = THREE.MathUtils.lerp(
+          this.pitch,
+          this.glideTarget.pitch,
+          lerpFactor
+        );
+      }
+
+      const distLeft = Math.hypot(
+        this.camera.position.x - this.glideTarget.x,
+        this.camera.position.z - this.glideTarget.z
+      );
+      if (distLeft < 0.04) {
+        this.glideTarget = null;
+      }
+    }
+
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+
+    // Target ring animation
+    if (this.targetRing && this.targetRingTimer > 0) {
+      this.targetRingTimer = Math.max(0, this.targetRingTimer - dt * 1.4);
+      const mat = this.targetRing.material as THREE.MeshBasicMaterial;
+      mat.opacity = this.targetRingTimer * 0.85;
+      const scale = 1 + (1 - this.targetRingTimer) * 0.7;
+      this.targetRing.scale.set(scale, scale, scale);
+    }
+
+    this.updateHover();
+
+    // Emit pose at ~15 Hz for 2D minimap
+    const now = performance.now();
+    if (now - this.lastPoseEmit > 65) {
+      this.lastPoseEmit = now;
+      this.callbacks.onPoseChange?.({
+        x: this.camera.position.x,
+        z: this.camera.position.z,
+        yaw: this.yaw,
+      });
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  private handleResize(): void {
+    if (this.disposed) return;
+    const width = Math.max(this.container.clientWidth, 320);
+    const height = Math.max(this.container.clientHeight, 240);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height);
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.animFrameId);
+    this.resizeObserver.disconnect();
+    this.unbindEvents();
+    this.disposeTracked();
+    if (this.targetRing) {
+      this.targetRing.geometry.dispose();
+      (this.targetRing.material as THREE.Material).dispose();
+    }
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}
