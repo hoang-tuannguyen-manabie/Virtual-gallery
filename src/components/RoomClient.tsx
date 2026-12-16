@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
-  ArrowUp,
-  ArrowDown,
   ChevronLeft,
   ChevronRight,
   Compass,
   Crosshair,
+  Gamepad2,
   Heart,
   Home,
   LayoutGrid,
@@ -38,6 +36,7 @@ import { GalleryMinimap } from "./GalleryMinimap";
 import { SubmitExhibitModal } from "./SubmitExhibitModal";
 import { ExhibitViewerModal } from "./ExhibitViewerModal";
 import { TeacherPanelModal } from "./TeacherPanelModal";
+import { TouchController } from "./TouchController";
 
 interface RoomClientProps {
   initialRoom: GalleryRoom;
@@ -62,9 +61,39 @@ export function RoomClient({
   const [pose, setPose] = useState<VisitorPose>({ x: 0, z: 6, yaw: 0 });
   const [pointerLocked, setPointerLocked] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [showTouchController, setShowTouchController] = useState(false);
+  const [touchOverride, setTouchOverride] = useState<boolean | null>(null);
   const [tourIdx, setTourIdx] = useState<number>(-1);
   const [autoTour, setAutoTour] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+
+  // Detect phone / tablet for automatic TouchController visibility
+  useEffect(() => {
+    if (touchOverride !== null) return;
+    const detect = () => {
+      const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+      const hasTouch =
+        (navigator.maxTouchPoints ?? 0) > 0 && window.innerWidth <= 1280;
+      const isSmallScreen = window.innerWidth < 1024;
+      setShowTouchController(isCoarse || hasTouch || isSmallScreen);
+    };
+    detect();
+    const mq = window.matchMedia("(pointer: coarse)");
+    mq.addEventListener?.("change", detect);
+    window.addEventListener("resize", detect);
+    return () => {
+      mq.removeEventListener?.("change", detect);
+      window.removeEventListener("resize", detect);
+    };
+  }, [touchOverride]);
+
+  const handleTouchMove = useCallback((forward: number, strafe: number) => {
+    galleryRef.current?.setVirtualMove(forward, strafe);
+  }, []);
+
+  const handleTouchTurn = useCallback((turn: number) => {
+    galleryRef.current?.setVirtualTurn(turn);
+  }, []);
 
   // Auto-open submission modal when arriving via ?submit=1
   useEffect(() => {
@@ -320,56 +349,27 @@ export function RoomClient({
         </div>
       )}
 
-      {/* Bottom HUD: Controls Hint + Mobile D-Pad + Minimap */}
+      {/* Touch Controller for Phones & Tablets */}
+      {showTouchController &&
+        !selectedExhibit &&
+        !submitOpen &&
+        !teacherOpen &&
+        !catalogOpen && (
+          <TouchController onMove={handleTouchMove} onTurn={handleTouchTurn} />
+        )}
+
+      {/* Bottom HUD: Controls Hint + Zoom + Controller Toggle + Minimap */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-end justify-between gap-3 p-3 sm:p-4">
         <div className="pointer-events-auto flex flex-col gap-2">
-          {/* Touch D-Pad for mobile / tablet */}
-          <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-slate-950/70 p-1.5 backdrop-blur-md sm:hidden">
-            <div />
-            <button
-              onPointerDown={() => galleryRef.current?.setVirtualMove(1, 0)}
-              onPointerUp={() => galleryRef.current?.setVirtualMove(0, 0)}
-              onPointerLeave={() => galleryRef.current?.setVirtualMove(0, 0)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
-            <div />
-            <button
-              onPointerDown={() => galleryRef.current?.setVirtualMove(0, -1)}
-              onPointerUp={() => galleryRef.current?.setVirtualMove(0, 0)}
-              onPointerLeave={() => galleryRef.current?.setVirtualMove(0, 0)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-            <button
-              onPointerDown={() => galleryRef.current?.setVirtualMove(-1, 0)}
-              onPointerUp={() => galleryRef.current?.setVirtualMove(0, 0)}
-              onPointerLeave={() => galleryRef.current?.setVirtualMove(0, 0)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
-            <button
-              onPointerDown={() => galleryRef.current?.setVirtualMove(0, 1)}
-              onPointerUp={() => galleryRef.current?.setVirtualMove(0, 0)}
-              onPointerLeave={() => galleryRef.current?.setVirtualMove(0, 0)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white active:bg-amber-400 active:text-slate-950"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Desktop controls bar */}
+          {/* Desktop / Touch controls bar */}
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/75 px-3 py-2 text-[11px] text-slate-300 shadow-xl backdrop-blur-md">
-            <span className="hidden md:inline">
+            <span className="hidden lg:inline">
               <strong className="text-white">WASD / Mũi tên</strong> di chuyển •{" "}
               <strong className="text-white">Kéo chuột</strong> xoay nhìn •{" "}
               <strong className="text-white">Cuộn / + -</strong> thu phóng •{" "}
               <strong className="text-amber-300">Bấm khung tranh</strong> để chạy Web / xem Tranh
             </span>
-            <span className="md:hidden">Kéo để nhìn • Chụm 2 ngón thu phóng</span>
+            <span className="lg:hidden">Dùng cần điều khiển • Chạm tranh để mở</span>
 
             {/* Optical Zoom Controls */}
             <div className="flex items-center gap-1 border-l border-white/15 pl-2">
@@ -400,8 +400,25 @@ export function RoomClient({
 
             <div className="flex items-center gap-1.5 border-l border-white/15 pl-2">
               <button
-                onClick={() => galleryRef.current?.togglePointerLock()}
+                onClick={() => {
+                  const next = !showTouchController;
+                  setTouchOverride(next);
+                  setShowTouchController(next);
+                }}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  showTouchController
+                    ? "bg-amber-400 text-slate-950"
+                    : "bg-white/10 text-slate-200 hover:bg-white/20"
+                }`}
+                title="Bật/tắt bộ điều khiển cảm ứng"
+                aria-label="Bật hoặc tắt bộ điều khiển cảm ứng"
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Điều khiển</span>
+              </button>
+              <button
+                onClick={() => galleryRef.current?.togglePointerLock()}
+                className={`hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition lg:inline-flex ${
                   pointerLocked
                     ? "bg-amber-400 text-slate-950"
                     : "bg-white/10 text-slate-200 hover:bg-white/20"

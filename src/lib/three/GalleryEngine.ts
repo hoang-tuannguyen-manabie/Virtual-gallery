@@ -71,9 +71,11 @@ export class GalleryEngine {
   private pitch = 0;
   private keys = new Set<string>();
   private virtualMove = { forward: 0, strafe: 0 };
+  private virtualTurn = 0;
   private velocity = new THREE.Vector3();
   private glideTarget: { x: number; z: number; yaw?: number; pitch?: number } | null = null;
   private pointerDownPos: { x: number; y: number } | null = null;
+  private dragPointerId: number | null = null;
   private isDragging = false;
   private dragMoved = false;
   private lastPointer = { x: 0, y: 0 };
@@ -133,6 +135,7 @@ export class GalleryEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
+    this.renderer.domElement.style.touchAction = "none";
     container.appendChild(this.renderer.domElement);
 
     this.scene.add(this.roomGroup);
@@ -205,6 +208,13 @@ export class GalleryEngine {
     this.virtualMove.forward = forward;
     this.virtualMove.strafe = strafe;
     if (forward !== 0 || strafe !== 0) {
+      this.glideTarget = null;
+    }
+  }
+
+  public setVirtualTurn(turn: number): void {
+    this.virtualTurn = turn;
+    if (turn !== 0) {
       this.glideTarget = null;
     }
   }
@@ -733,14 +743,18 @@ export class GalleryEngine {
     if (this.activePointers.size === 2) {
       const pts = Array.from(this.activePointers.values());
       this.lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      this.dragPointerId = null;
       this.isDragging = false;
       this.dragMoved = true;
       return;
     }
-    this.isDragging = true;
-    this.dragMoved = false;
-    this.pointerDownPos = { x: e.clientX, y: e.clientY };
-    this.lastPointer = { x: e.clientX, y: e.clientY };
+    if (this.activePointers.size === 1) {
+      this.dragPointerId = e.pointerId;
+      this.isDragging = true;
+      this.dragMoved = false;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.lastPointer = { x: e.clientX, y: e.clientY };
+    }
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -777,7 +791,7 @@ export class GalleryEngine {
       return;
     }
 
-    if (this.isDragging) {
+    if (this.isDragging && e.pointerId === this.dragPointerId) {
       const dx = e.clientX - this.lastPointer.x;
       const dy = e.clientY - this.lastPointer.y;
       this.lastPointer = { x: e.clientX, y: e.clientY };
@@ -803,7 +817,8 @@ export class GalleryEngine {
     if (this.activePointers.size < 2) {
       this.lastPinchDist = null;
     }
-    if (!this.isDragging) return;
+    if (!this.isDragging || e.pointerId !== this.dragPointerId) return;
+    this.dragPointerId = null;
     this.isDragging = false;
 
     const wasClick = !this.dragMoved;
@@ -989,6 +1004,10 @@ export class GalleryEngine {
       if (distLeft < 0.04) {
         this.glideTarget = null;
       }
+    }
+
+    if (this.virtualTurn !== 0) {
+      this.yaw += this.virtualTurn * 1.9 * dt;
     }
 
     this.camera.rotation.set(this.pitch, this.yaw, 0);

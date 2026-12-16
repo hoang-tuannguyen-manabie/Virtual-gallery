@@ -19,6 +19,7 @@ export interface Gallery3DHandle {
   resetView: () => void;
   togglePointerLock: () => void;
   setVirtualMove: (forward: number, strafe: number) => void;
+  setVirtualTurn: (turn: number) => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -119,6 +120,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
       resetView: () => engineRef.current?.resetView(),
       togglePointerLock: () => engineRef.current?.togglePointerLock(),
       setVirtualMove: (f, s) => engineRef.current?.setVirtualMove(f, s),
+      setVirtualTurn: (t) => engineRef.current?.setVirtualTurn(t),
       zoomIn: () => engineRef.current?.zoomIn(),
       zoomOut: () => engineRef.current?.zoomOut(),
       resetZoom: () => engineRef.current?.resetZoom(),
