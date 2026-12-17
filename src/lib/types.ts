@@ -2,6 +2,10 @@ export type RoomTheme =
   | "manabie-signal"
   | "manabie-spark"
   | "manabie-groves"
+  | "season-spring"
+  | "season-summer"
+  | "season-autumn"
+  | "season-winter"
   | "modern"
   | "cyberpunk"
   | "classic";
@@ -10,6 +14,10 @@ export const VALID_ROOM_THEMES: readonly RoomTheme[] = [
   "manabie-signal",
   "manabie-spark",
   "manabie-groves",
+  "season-spring",
+  "season-summer",
+  "season-autumn",
+  "season-winter",
   "modern",
   "cyberpunk",
   "classic",
@@ -73,6 +81,8 @@ export interface RoomThemeMeta {
   subtitle: string;
   accentHex: string;
   secondaryHex: string;
+  category: "brand" | "season" | "classic";
+  seasonBadge?: string;
   isBrandTheme: boolean;
   hasMascots: boolean;
   mascotPreview?: string;
@@ -87,6 +97,7 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeMeta> = {
       "Sảnh thương hiệu Manabie với vòng sóng Beacon Blue, điểm sáng Growth Pulse và dàn Mascot Mana đón khách",
     accentHex: "#227CFF",
     secondaryHex: "#08DEAA",
+    category: "brand",
     isBrandTheme: true,
     hasMascots: true,
     mascotPreview: "/brand/mana-wave.png",
@@ -99,6 +110,7 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeMeta> = {
       "Studio ánh nắng Morning Glow & Curiosity Spark ấm áp, khung Scholar Blue cùng Mascot Mana sáng tạo",
     accentHex: "#FFE565",
     secondaryHex: "#227CFF",
+    category: "brand",
     isBrandTheme: true,
     hasMascots: true,
     mascotPreview: "/brand/mana-cheer.png",
@@ -111,17 +123,75 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeMeta> = {
       "Không gian xanh New Dawn & Learning Groves tươi mát, điểm nhấn Growth Pulse cùng Mascot Mana khám phá",
     accentHex: "#08DEAA",
     secondaryHex: "#04422F",
+    category: "brand",
     isBrandTheme: true,
     hasMascots: true,
     mascotPreview: "/brand/mana-explore.png",
     badgeClass: "bg-[#08DEAA]/20 text-[#C6F7E8] border-[#08DEAA]/45",
     lightBadgeClass: "bg-[#E6FFF8] text-[#04422F] border-[#08DEAA]/45",
   },
+  "season-spring": {
+    label: "Xuân: Tết Nguyên Đán",
+    subtitle:
+      "Không khí Tết Việt rực rỡ với đèn lồng đỏ, hoa mai, hoa đào, cánh hoa rơi và Mana chúc Tết",
+    accentHex: "#DC2626",
+    secondaryHex: "#FACC15",
+    category: "season",
+    seasonBadge: "Xuân",
+    isBrandTheme: false,
+    hasMascots: true,
+    mascotPreview: "/brand/mana-cheer.png",
+    badgeClass: "bg-red-500/20 text-amber-200 border-red-400/50",
+    lightBadgeClass: "bg-red-50 text-red-700 border-red-200",
+  },
+  "season-summer": {
+    label: "Hạ: Mùa Hè & Bãi Biển",
+    subtitle:
+      "Không gian biển xanh nắng vàng với hàng dừa, ô bãi biển, sàn gỗ ven bờ và Mana du lịch",
+    accentHex: "#0EA5E9",
+    secondaryHex: "#FACC15",
+    category: "season",
+    seasonBadge: "Hạ",
+    isBrandTheme: false,
+    hasMascots: true,
+    mascotPreview: "/brand/mana-wave.png",
+    badgeClass: "bg-sky-500/20 text-sky-200 border-sky-400/50",
+    lightBadgeClass: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  "season-autumn": {
+    label: "Thu: Phòng Mùa Thu",
+    subtitle:
+      "Phòng triển lãm thu vàng ấm áp với hàng cây phong đỏ, đèn lồng hổ phách và lá thu bay",
+    accentHex: "#EA580C",
+    secondaryHex: "#F59E0B",
+    category: "season",
+    seasonBadge: "Thu",
+    isBrandTheme: false,
+    hasMascots: true,
+    mascotPreview: "/brand/mana-explore.png",
+    badgeClass: "bg-orange-500/20 text-amber-200 border-orange-400/50",
+    lightBadgeClass: "bg-orange-50 text-orange-800 border-orange-200",
+  },
+  "season-winter": {
+    label: "Đông: Tuyết & Giáng Sinh",
+    subtitle:
+      "Xứ sở tuyết rơi trắng xóa với cây thông Noel lấp lánh, hộp quà, người tuyết và Mana đón lễ",
+    accentHex: "#38BDF8",
+    secondaryHex: "#16A34A",
+    category: "season",
+    seasonBadge: "Đông",
+    isBrandTheme: false,
+    hasMascots: true,
+    mascotPreview: "/brand/mana-happy.png",
+    badgeClass: "bg-cyan-500/20 text-sky-100 border-cyan-300/50",
+    lightBadgeClass: "bg-sky-50 text-slate-700 border-sky-200",
+  },
   modern: {
     label: "Bảo tàng Hiện đại",
     subtitle: "Tường sáng tối giản, sàn gỗ sồi ấm áp, ánh sáng giếng trời",
     accentHex: "#227CFF",
     secondaryHex: "#78787A",
+    category: "classic",
     isBrandTheme: false,
     hasMascots: false,
     badgeClass: "bg-[#C2F5FF]/15 text-[#DEFEFF] border-[#C2F5FF]/35",
@@ -132,6 +202,7 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeMeta> = {
     subtitle: "Không gian công nghệ tối, sàn lưới phản chiếu, viền đèn cyan/xanh",
     accentHex: "#227CFF",
     secondaryHex: "#08DEAA",
+    category: "classic",
     isBrandTheme: false,
     hasMascots: false,
     badgeClass: "bg-[#227CFF]/20 text-[#C2F5FF] border-[#227CFF]/40",
@@ -142,6 +213,7 @@ export const ROOM_THEMES: Record<RoomTheme, RoomThemeMeta> = {
     subtitle: "Tường xanh ngọc trầm sang trọng, khung vàng đồng, sàn gỗ óc chó",
     accentHex: "#FFE565",
     secondaryHex: "#04422F",
+    category: "classic",
     isBrandTheme: false,
     hasMascots: false,
     badgeClass: "bg-[#08DEAA]/15 text-[#C6F7E8] border-[#08DEAA]/35",

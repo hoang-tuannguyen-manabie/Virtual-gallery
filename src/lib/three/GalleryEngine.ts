@@ -6,6 +6,7 @@ import {
   createFloorSignalDecalTexture,
   createFloorTexture,
   createMascotTagTexture,
+  createParticleTexture,
   createPlaqueTexture,
   createWallTexture,
   createWebPreviewTexture,
@@ -52,6 +53,15 @@ interface MascotAnimEntry {
   z: number;
 }
 
+interface SeasonalParticleSystem {
+  points: THREE.Points;
+  speeds: Float32Array;
+  drifts: Float32Array;
+  phases: Float32Array;
+  swayAmp: number;
+  isFloatUp?: boolean;
+}
+
 const MASCOT_SPRITES: Record<string, string[]> = {
   "manabie-signal": [
     "/brand/mana-wave.png",
@@ -74,6 +84,65 @@ const MASCOT_SPRITES: Record<string, string[]> = {
     "/brand/mana-wave.png",
     "/brand/mana-happy.png",
   ],
+  "season-spring": [
+    "/brand/mana-cheer.png",
+    "/brand/mana-happy.png",
+    "/brand/mana-wave.png",
+    "/brand/mana-smile.png",
+    "/brand/mana-walk.png",
+  ],
+  "season-summer": [
+    "/brand/mana-wave.png",
+    "/brand/mana-explore.png",
+    "/brand/mana-happy.png",
+    "/brand/mana-cheer.png",
+    "/brand/mana-walk.png",
+  ],
+  "season-autumn": [
+    "/brand/mana-explore.png",
+    "/brand/mana-walk.png",
+    "/brand/mana-curious.png",
+    "/brand/mana-smile.png",
+    "/brand/mana-wave.png",
+  ],
+  "season-winter": [
+    "/brand/mana-happy.png",
+    "/brand/mana-cheer.png",
+    "/brand/mana-curious.png",
+    "/brand/mana-wave.png",
+    "/brand/mana-smile.png",
+  ],
+};
+
+const SEASON_GREETINGS: Record<string, string[]> = {
+  "season-spring": [
+    "Chúc Mừng Năm Mới!",
+    "An Khang Thịnh Vượng!",
+    "Vạn Sự Như Ý!",
+    "Du Xuân Triển Lãm!",
+    "Tấn Tài Tấn Lộc!",
+  ],
+  "season-summer": [
+    "Chào Hè Rực Rỡ!",
+    "Nắng Vàng Biển Xanh!",
+    "Cùng Khám Phá Nhé!",
+    "Sáng Tạo Mùa Hè!",
+    "Vui Chơi Hết Mình!",
+  ],
+  "season-autumn": [
+    "Chào Mùa Thu Vàng!",
+    "Gió Thu Dịu Mát!",
+    "Ngắm Tranh Mùa Thu!",
+    "Khoảnh Khắc Êm Đềm!",
+    "Khám Phá Thêm Nhé!",
+  ],
+  "season-winter": [
+    "Giáng Sinh An Lành!",
+    "Merry Christmas!",
+    "Tuyết Rơi Lung Linh!",
+    "Mùa Đông Ấm Áp!",
+    "Nhận Quà Bất Ngờ!",
+  ],
 };
 
 export class GalleryEngine {
@@ -90,6 +159,8 @@ export class GalleryEngine {
   private disposables: { dispose: () => void }[] = [];
   private exhibitEntries: ExhibitMeshEntry[] = [];
   private mascotAnimEntries: MascotAnimEntry[] = [];
+  private seasonalParticles: SeasonalParticleSystem | null = null;
+  private swayObjects: { obj: THREE.Object3D; phase: number; amp: number }[] = [];
   private hitMeshes: THREE.Object3D[] = [];
   private floorMesh: THREE.Mesh | null = null;
   private targetRing: THREE.Mesh | null = null;
@@ -316,6 +387,8 @@ export class GalleryEngine {
     this.disposeTracked();
     this.exhibitEntries = [];
     this.mascotAnimEntries = [];
+    this.seasonalParticles = null;
+    this.swayObjects = [];
     this.hitMeshes = [];
     this.floorMesh = null;
 
@@ -324,6 +397,8 @@ export class GalleryEngine {
     const halfL = length / 2;
     const themeMeta = getRoomThemeMeta(this.theme);
     const isBrand = themeMeta.isBrandTheme;
+    const isSeason = themeMeta.category === "season";
+    const isLightEnv = isBrand || isSeason;
 
     // Background & atmospheric fog
     const bgHex =
@@ -333,23 +408,31 @@ export class GalleryEngine {
           ? 0xfffee6
           : this.theme === "manabie-groves"
             ? 0xe6fff8
-            : this.theme === "cyberpunk"
-              ? 0x060913
-              : this.theme === "classic"
-                ? 0x0e1d19
-                : 0x161922;
+            : this.theme === "season-spring"
+              ? 0xfff3e0
+              : this.theme === "season-summer"
+                ? 0xe0f2fe
+                : this.theme === "season-autumn"
+                  ? 0xfef3c7
+                  : this.theme === "season-winter"
+                    ? 0xdbeafe
+                    : this.theme === "cyberpunk"
+                      ? 0x060913
+                      : this.theme === "classic"
+                        ? 0x0e1d19
+                        : 0x161922;
     this.scene.background = new THREE.Color(bgHex);
-    this.scene.fog = new THREE.FogExp2(bgHex, isBrand ? 0.0085 : 0.014);
+    this.scene.fog = new THREE.FogExp2(bgHex, isLightEnv ? 0.0085 : 0.014);
 
     // Lighting setup
     const ambientColor =
       this.theme === "cyberpunk"
         ? 0x7dd3fc
-        : this.theme === "classic"
-          ? 0xfef3c7
+        : this.theme === "classic" || this.theme === "season-spring" || this.theme === "season-autumn"
+          ? 0xfff3d6
           : 0xffffff;
     const ambientIntensity =
-      this.theme === "cyberpunk" ? 0.65 : isBrand ? 1.05 : 0.85;
+      this.theme === "cyberpunk" ? 0.65 : isLightEnv ? 1.05 : 0.85;
     const ambient = new THREE.AmbientLight(ambientColor, ambientIntensity);
     this.roomGroup.add(ambient);
 
@@ -357,10 +440,18 @@ export class GalleryEngine {
       this.theme === "cyberpunk" ? 0x38bdf8 : 0xffffff,
       this.theme === "cyberpunk"
         ? 0x312e81
-        : isBrand
-          ? 0xc2f5ff
-          : 0x475569,
-      isBrand ? 0.72 : 0.55
+        : this.theme === "season-spring"
+          ? 0x991b1b
+          : this.theme === "season-summer"
+            ? 0xbae6fd
+            : this.theme === "season-autumn"
+              ? 0xb45309
+              : this.theme === "season-winter"
+                ? 0x93c5fd
+                : isBrand
+                  ? 0xc2f5ff
+                  : 0x475569,
+      isLightEnv ? 0.72 : 0.55
     );
     this.roomGroup.add(hemi);
 
@@ -373,10 +464,10 @@ export class GalleryEngine {
           ? i % 2 === 0
             ? 0x227cff
             : 0x08deaa
-          : this.theme === "manabie-spark"
-            ? 0xfffac2
+          : this.theme === "manabie-spark" || this.theme === "season-spring" || this.theme === "season-autumn"
+            ? 0xfff0c2
             : 0xffffff,
-        this.theme === "cyberpunk" ? 18 : isBrand ? 26 : 22,
+        this.theme === "cyberpunk" ? 18 : isLightEnv ? 26 : 22,
         26,
         1.5
       );
@@ -396,11 +487,19 @@ export class GalleryEngine {
                 ? i % 2 === 0
                   ? 0xc2f5ff
                   : 0xffffff
-                : this.theme === "manabie-spark"
-                  ? 0xfffee6
-                  : this.theme === "manabie-groves"
-                    ? 0xe6fff8
-                    : 0xfff8e7,
+                : this.theme === "season-spring"
+                  ? 0xfef08a
+                  : this.theme === "season-summer"
+                    ? 0xffffff
+                    : this.theme === "season-autumn"
+                      ? 0xfde68a
+                      : this.theme === "season-winter"
+                        ? 0xe0f2fe
+                        : this.theme === "manabie-spark"
+                          ? 0xfffee6
+                          : this.theme === "manabie-groves"
+                            ? 0xe6fff8
+                            : 0xfff8e7,
         })
       );
       const bar = new THREE.Mesh(barGeo, barMat);
@@ -415,7 +514,7 @@ export class GalleryEngine {
     const floorMat = this.track(
       new THREE.MeshStandardMaterial({
         map: floorTex,
-        roughness: this.theme === "cyberpunk" ? 0.28 : isBrand ? 0.48 : 0.62,
+        roughness: this.theme === "cyberpunk" ? 0.28 : isLightEnv ? 0.48 : 0.62,
         metalness: this.theme === "cyberpunk" ? 0.35 : 0.04,
       })
     );
@@ -453,11 +552,19 @@ export class GalleryEngine {
               ? 0xfffee6
               : this.theme === "manabie-groves"
                 ? 0xf9f9f9
-                : this.theme === "cyberpunk"
-                  ? 0x070a14
-                  : this.theme === "classic"
-                    ? 0x10211d
-                    : 0xd6d3cb,
+                : this.theme === "season-spring"
+                  ? 0xfff7e6
+                  : this.theme === "season-summer"
+                    ? 0x7dd3fc
+                    : this.theme === "season-autumn"
+                      ? 0xeadbc8
+                      : this.theme === "season-winter"
+                        ? 0x0f2544
+                        : this.theme === "cyberpunk"
+                          ? 0x070a14
+                          : this.theme === "classic"
+                            ? 0x10211d
+                            : 0xd6d3cb,
         roughness: 0.9,
       })
     );
@@ -484,11 +591,19 @@ export class GalleryEngine {
               ? 0xfffee6
               : this.theme === "manabie-groves"
                 ? 0xe6fff8
-                : this.theme === "cyberpunk"
-                  ? 0x0d1326
-                  : this.theme === "classic"
-                    ? 0x142b26
-                    : 0xe3dfd6,
+                : this.theme === "season-spring"
+                  ? 0xfff5e4
+                  : this.theme === "season-summer"
+                    ? 0xf0f9ff
+                    : this.theme === "season-autumn"
+                      ? 0xfbf2e3
+                      : this.theme === "season-winter"
+                        ? 0xe8f4fd
+                        : this.theme === "cyberpunk"
+                          ? 0x0d1326
+                          : this.theme === "classic"
+                            ? 0x142b26
+                            : 0xe3dfd6,
         roughness: 0.85,
       })
     );
@@ -520,7 +635,7 @@ export class GalleryEngine {
     frontWall.rotation.y = Math.PI;
     this.roomGroup.add(frontWall);
 
-    // Trim / Signal accent strips along walls
+    // Trim / Accent strips along walls
     const trimColor =
       this.theme === "manabie-signal"
         ? 0x227cff
@@ -528,11 +643,19 @@ export class GalleryEngine {
           ? 0x0a2777
           : this.theme === "manabie-groves"
             ? 0x04422f
-            : this.theme === "cyberpunk"
-              ? 0x227cff
-              : this.theme === "classic"
-                ? 0xb8933c
-                : 0x334155;
+            : this.theme === "season-spring"
+              ? 0xb91c1c
+              : this.theme === "season-summer"
+                ? 0x0ea5e9
+                : this.theme === "season-autumn"
+                  ? 0xc2410c
+                  : this.theme === "season-winter"
+                    ? 0x166534
+                    : this.theme === "cyberpunk"
+                      ? 0x227cff
+                      : this.theme === "classic"
+                        ? 0xb8933c
+                        : 0x334155;
     const trimMat = this.track(
       this.theme === "cyberpunk"
         ? new THREE.MeshBasicMaterial({ color: trimColor })
@@ -572,23 +695,40 @@ export class GalleryEngine {
               ? 0xfffac2
               : this.theme === "manabie-groves"
                 ? 0xc6f7e8
-                : this.theme === "cyberpunk"
-                  ? 0x1e293b
-                  : this.theme === "classic"
-                    ? 0x3e2214
-                    : 0xd6cfc2,
+                : this.theme === "season-spring"
+                  ? 0xfef08a
+                  : this.theme === "season-summer"
+                    ? 0xf5e6c8
+                    : this.theme === "season-autumn"
+                      ? 0xd97706
+                      : this.theme === "season-winter"
+                        ? 0xf8fafc
+                        : this.theme === "cyberpunk"
+                          ? 0x1e293b
+                          : this.theme === "classic"
+                            ? 0x3e2214
+                            : 0xd6cfc2,
         roughness: 0.45,
       })
     );
     const benchLegMat = this.track(
       new THREE.MeshStandardMaterial({
-        color: isBrand
-          ? this.theme === "manabie-groves"
-            ? 0x04422f
-            : 0x0a2777
-          : 0x1e293b,
-        metalness: 0.55,
-        roughness: 0.35,
+        color:
+          this.theme === "season-spring"
+            ? 0x991b1b
+            : this.theme === "season-summer"
+              ? 0x0284c7
+              : this.theme === "season-autumn"
+                ? 0x7c2d12
+                : this.theme === "season-winter"
+                  ? 0x14532d
+                  : isBrand
+                    ? this.theme === "manabie-groves"
+                      ? 0x04422f
+                      : 0x0a2777
+                    : 0x1e293b,
+        metalness: 0.45,
+        roughness: 0.38,
       })
     );
     const benchTopGeo = this.track(new THREE.BoxGeometry(1.1, 0.1, 2.5));
@@ -609,9 +749,14 @@ export class GalleryEngine {
       this.roomGroup.add(benchGroup);
     }
 
-    // Build Animated Mana Mascots for Manabie Brand rooms
+    // Build Animated Mana Mascots for Manabie Brand & Seasonal rooms
     if (themeMeta.hasMascots) {
       this.buildMascotKiosks();
+    }
+
+    // Build Seasonal 3D Trees, Hanging Lanterns, Beach Props, Snowman & Particles
+    if (isSeason) {
+      this.buildSeasonalDecor();
     }
 
     // Build Exhibits
@@ -622,21 +767,48 @@ export class GalleryEngine {
 
   private buildMascotKiosks(): void {
     const sprites = MASCOT_SPRITES[this.theme] ?? MASCOT_SPRITES["manabie-signal"];
+    const customGreetings = SEASON_GREETINGS[this.theme];
 
     const pedestalColor =
-      this.theme === "manabie-spark"
-        ? 0xfffee6
-        : this.theme === "manabie-groves"
-          ? 0xe6fff8
-          : 0xffffff;
+      this.theme === "season-spring"
+        ? 0xfff8ec
+        : this.theme === "season-summer"
+          ? 0xf0f9ff
+          : this.theme === "season-autumn"
+            ? 0xfff7ed
+            : this.theme === "season-winter"
+              ? 0xf8fafc
+              : this.theme === "manabie-spark"
+                ? 0xfffee6
+                : this.theme === "manabie-groves"
+                  ? 0xe6fff8
+                  : 0xffffff;
     const capColor =
-      this.theme === "manabie-spark"
-        ? 0xffe565
-        : this.theme === "manabie-groves"
-          ? 0x04422f
-          : 0x227cff;
+      this.theme === "season-spring"
+        ? 0xdc2626
+        : this.theme === "season-summer"
+          ? 0x0ea5e9
+          : this.theme === "season-autumn"
+            ? 0xea580c
+            : this.theme === "season-winter"
+              ? 0x16a34a
+              : this.theme === "manabie-spark"
+                ? 0xffe565
+                : this.theme === "manabie-groves"
+                  ? 0x04422f
+                  : 0x227cff;
     const ringColor =
-      this.theme === "manabie-spark" ? 0x227cff : 0x08deaa;
+      this.theme === "season-spring"
+        ? 0xfacc15
+        : this.theme === "season-summer"
+          ? 0x14b8a6
+          : this.theme === "season-autumn"
+            ? 0xf59e0b
+            : this.theme === "season-winter"
+              ? 0x38bdf8
+              : this.theme === "manabie-spark"
+                ? 0x227cff
+                : 0x08deaa;
 
     const pedGeo = this.track(new THREE.CylinderGeometry(0.46, 0.52, 0.44, 32));
     const capGeo = this.track(new THREE.CylinderGeometry(0.48, 0.48, 0.05, 32));
@@ -691,7 +863,10 @@ export class GalleryEngine {
       kiosk.add(haloRing);
 
       // Greeting plaque facing the central aisle
-      const tagTex = this.track(createMascotTagTexture(m.greeting, this.theme));
+      const greetingText = customGreetings
+        ? customGreetings[idx % customGreetings.length]
+        : m.greeting;
+      const tagTex = this.track(createMascotTagTexture(greetingText, this.theme));
       const tagMat = this.track(
         new THREE.MeshBasicMaterial({ map: tagTex, transparent: true })
       );
@@ -745,6 +920,493 @@ export class GalleryEngine {
     });
   }
 
+  private buildSeasonalDecor(): void {
+    const { width, length, height, corners } = this.layout;
+    const halfL = length / 2;
+
+    if (this.theme === "season-spring") {
+      // 1. Hanging Red & Gold Tết Lanterns along the aisle ceiling
+      const cordGeo = this.track(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 8));
+      const bodyGeo = this.track(new THREE.SphereGeometry(0.32, 18, 14));
+      bodyGeo.scale(1, 0.82, 1);
+      const capGeo = this.track(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 16));
+      const tasselGeo = this.track(new THREE.CylinderGeometry(0.015, 0.05, 0.35, 10));
+
+      const cordMat = this.track(new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      const redMat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xdc2626,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+        })
+      );
+      const goldMat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          metalness: 0.55,
+          roughness: 0.3,
+        })
+      );
+
+      const lanternPositions = [-halfL + 4.5, 0, halfL - 4.5];
+      lanternPositions.forEach((lz, i) => {
+        for (const lx of [-2.3, 2.3]) {
+          const lantern = new THREE.Group();
+          lantern.position.set(lx, height, lz);
+
+          const cord = new THREE.Mesh(cordGeo, cordMat);
+          cord.position.y = -0.42;
+          const body = new THREE.Mesh(bodyGeo, redMat);
+          body.position.y = -0.95;
+          const topCap = new THREE.Mesh(capGeo, goldMat);
+          topCap.position.y = -0.7;
+          const botCap = new THREE.Mesh(capGeo, goldMat);
+          botCap.position.y = -1.2;
+          const tassel = new THREE.Mesh(tasselGeo, goldMat);
+          tassel.position.y = -1.4;
+
+          lantern.add(cord, body, topCap, botCap, tassel);
+          this.roomGroup.add(lantern);
+          this.swayObjects.push({
+            obj: lantern,
+            phase: i * 1.1 + lx * 0.4,
+            amp: 0.05,
+          });
+        }
+      });
+
+      // 2. Corner Hoa Mai (gold) & Hoa Đào (pink) Blossom Trees in red pots + lì xì envelopes
+      const potGeo = this.track(new THREE.CylinderGeometry(0.45, 0.34, 0.55, 20));
+      const trunkGeo = this.track(new THREE.CylinderGeometry(0.08, 0.13, 1.55, 12));
+      const branchGeo = this.track(new THREE.CylinderGeometry(0.035, 0.06, 0.9, 10));
+      const puffGeo = this.track(new THREE.SphereGeometry(0.36, 12, 10));
+      const lixiGeo = this.track(new THREE.BoxGeometry(0.09, 0.14, 0.02));
+
+      const potMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.35 })
+      );
+      const trunkMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 })
+      );
+      const maiMat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xca8a04,
+          emissiveIntensity: 0.18,
+          roughness: 0.55,
+        })
+      );
+      const daoMat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xf472b6,
+          emissive: 0xdb2777,
+          emissiveIntensity: 0.16,
+          roughness: 0.55,
+        })
+      );
+      const lixiMat = this.track(
+        new THREE.MeshBasicMaterial({ color: 0xef4444 })
+      );
+
+      corners.forEach((c, idx) => {
+        const tree = new THREE.Group();
+        tree.position.set(c.x, 0, c.z);
+
+        const pot = new THREE.Mesh(potGeo, potMat);
+        pot.position.y = 0.27;
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.y = 1.25;
+        tree.add(pot, trunk);
+
+        const blossomMat = idx % 2 === 0 ? maiMat : daoMat;
+        const puffs: [number, number, number, number][] = [
+          [0, 2.25, 0, 1.25],
+          [-0.45, 2.05, 0.28, 0.95],
+          [0.45, 2.1, -0.25, 0.95],
+          [0.2, 2.45, 0.32, 0.85],
+          [-0.22, 2.4, -0.3, 0.85],
+        ];
+        for (const [px, py, pz, s] of puffs) {
+          const b = new THREE.Mesh(puffGeo, blossomMat);
+          b.position.set(px, py, pz);
+          b.scale.setScalar(s);
+          tree.add(b);
+        }
+
+        for (let bIdx = 0; bIdx < 3; bIdx++) {
+          const br = new THREE.Mesh(branchGeo, trunkMat);
+          const ang = (bIdx * Math.PI * 2) / 3 + idx;
+          br.position.set(Math.cos(ang) * 0.28, 1.82, Math.sin(ang) * 0.28);
+          br.rotation.z = -Math.cos(ang) * 0.55;
+          br.rotation.x = Math.sin(ang) * 0.55;
+          tree.add(br);
+
+          const lx = new THREE.Mesh(lixiGeo, lixiMat);
+          lx.position.set(Math.cos(ang) * 0.55, 1.86, Math.sin(ang) * 0.55);
+          tree.add(lx);
+        }
+
+        this.roomGroup.add(tree);
+      });
+
+      this.createSeasonalParticles(220, height, width, length, [0xfde047, 0xf9a8d4], 0.14, 0.55, 0.35);
+    } else if (this.theme === "season-summer") {
+      // 1. 4 Corner Tropical Palm Trees on Sand Mounds
+      const sandGeo = this.track(new THREE.CylinderGeometry(0.65, 0.95, 0.24, 24));
+      const segGeo = this.track(new THREE.CylinderGeometry(0.11, 0.14, 0.62, 10));
+      const frondGeo = this.track(new THREE.ConeGeometry(0.28, 1.45, 5));
+      frondGeo.scale(1, 1, 0.18);
+      const coconutGeo = this.track(new THREE.SphereGeometry(0.1, 10, 8));
+
+      const sandMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })
+      );
+      const barkMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.85 })
+      );
+      const leafMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.55, side: THREE.DoubleSide })
+      );
+      const cocoMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 })
+      );
+
+      corners.forEach((c, idx) => {
+        const palm = new THREE.Group();
+        palm.position.set(c.x, 0, c.z);
+
+        const mound = new THREE.Mesh(sandGeo, sandMat);
+        mound.position.y = 0.12;
+        palm.add(mound);
+
+        // Gently curved trunk toward center
+        const leanX = c.x < 0 ? 0.1 : -0.1;
+        let topX = 0;
+        let topY = 0.25;
+        for (let s = 0; s < 5; s++) {
+          const seg = new THREE.Mesh(segGeo, barkMat);
+          topX += leanX * (s * 0.25);
+          topY += 0.52;
+          seg.position.set(topX, topY - 0.22, 0);
+          seg.rotation.z = -leanX * (0.14 * s);
+          palm.add(seg);
+        }
+
+        const crownY = topY + 0.05;
+        for (let f = 0; f < 6; f++) {
+          const ang = (f * Math.PI * 2) / 6 + idx * 0.35;
+          const frondHolder = new THREE.Group();
+          frondHolder.position.set(topX, crownY, 0);
+          frondHolder.rotation.y = ang;
+
+          const frond = new THREE.Mesh(frondGeo, leafMat);
+          frond.rotation.z = -Math.PI / 2.65;
+          frond.position.set(0.68, -0.1, 0);
+          frondHolder.add(frond);
+          palm.add(frondHolder);
+        }
+
+        for (let k = 0; k < 3; k++) {
+          const ang = (k * Math.PI * 2) / 3;
+          const coco = new THREE.Mesh(coconutGeo, cocoMat);
+          coco.position.set(topX + Math.cos(ang) * 0.16, crownY - 0.12, Math.sin(ang) * 0.16);
+          palm.add(coco);
+        }
+
+        this.roomGroup.add(palm);
+      });
+
+      // 2. Colorful Beach Umbrellas & Beach Balls near front corners
+      const poleGeo = this.track(new THREE.CylinderGeometry(0.035, 0.035, 2.35, 10));
+      const canopyGeo = this.track(new THREE.ConeGeometry(1.15, 0.45, 8));
+      const ballGeo = this.track(new THREE.SphereGeometry(0.24, 16, 14));
+      const poleMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+      );
+      const umbMats = [
+        this.track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5 })),
+      ];
+      const ballMats = [
+        this.track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.25 })),
+      ];
+
+      [-1, 1].forEach((side, idx) => {
+        const umb = new THREE.Group();
+        umb.position.set(side * 4.55, 0, halfL - 1.55);
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.y = 1.18;
+        const canopy = new THREE.Mesh(canopyGeo, umbMats[idx]);
+        canopy.position.y = 2.35;
+        umb.rotation.z = side * 0.08;
+        umb.add(pole, canopy);
+        this.roomGroup.add(umb);
+
+        const ball = new THREE.Mesh(ballGeo, ballMats[idx]);
+        ball.position.set(side * 3.85, 0.24, halfL - 1.2);
+        this.roomGroup.add(ball);
+      });
+
+      this.createSeasonalParticles(160, height, width, length, [0xfde047, 0x7dd3fc], 0.13, 0.2, 0.28, true);
+    } else if (this.theme === "season-autumn") {
+      // 1. 4 Corner Autumn Maple Trees
+      const potGeo = this.track(new THREE.CylinderGeometry(0.45, 0.35, 0.52, 20));
+      const trunkGeo = this.track(new THREE.CylinderGeometry(0.11, 0.16, 1.75, 12));
+      const canopyGeo = this.track(new THREE.SphereGeometry(0.56, 14, 12));
+      const leafCarpetGeo = this.track(new THREE.CircleGeometry(0.95, 16));
+      leafCarpetGeo.rotateX(-Math.PI / 2);
+
+      const potMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.75 })
+      );
+      const trunkMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+      );
+      const foliageMats = [
+        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 })),
+      ];
+      const carpetMat = this.track(
+        new THREE.MeshBasicMaterial({
+          color: 0xea580c,
+          transparent: true,
+          opacity: 0.32,
+        })
+      );
+
+      corners.forEach((c, idx) => {
+        const tree = new THREE.Group();
+        tree.position.set(c.x, 0, c.z);
+
+        const carpet = new THREE.Mesh(leafCarpetGeo, carpetMat);
+        carpet.position.y = 0.014;
+        const pot = new THREE.Mesh(potGeo, potMat);
+        pot.position.y = 0.26;
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.y = 1.32;
+        tree.add(carpet, pot, trunk);
+
+        const puffs: [number, number, number, number][] = [
+          [0, 2.55, 0, 1.2],
+          [-0.45, 2.28, 0.25, 0.92],
+          [0.45, 2.32, -0.22, 0.92],
+          [0.18, 2.78, 0.28, 0.85],
+          [-0.2, 2.72, -0.26, 0.85],
+        ];
+        puffs.forEach(([px, py, pz, s], pIdx) => {
+          const leaf = new THREE.Mesh(
+            canopyGeo,
+            foliageMats[(idx + pIdx) % foliageMats.length]
+          );
+          leaf.position.set(px, py, pz);
+          leaf.scale.setScalar(s);
+          tree.add(leaf);
+        });
+
+        this.roomGroup.add(tree);
+      });
+
+      this.createSeasonalParticles(230, height, width, length, [0xf59e0b, 0xea580c, 0xdc2626], 0.16, 0.65, 0.42);
+    } else if (this.theme === "season-winter") {
+      // 1. 4 Corner Decorated Christmas Trees + Wrapped Gift Boxes
+      const potGeo = this.track(new THREE.CylinderGeometry(0.32, 0.28, 0.4, 16));
+      const cone1Geo = this.track(new THREE.ConeGeometry(0.92, 1.25, 18));
+      const cone2Geo = this.track(new THREE.ConeGeometry(0.72, 1.05, 18));
+      const cone3Geo = this.track(new THREE.ConeGeometry(0.48, 0.85, 18));
+      const starGeo = this.track(new THREE.OctahedronGeometry(0.16, 0));
+      const baubleGeo = this.track(new THREE.SphereGeometry(0.065, 10, 8));
+      const giftGeo = this.track(new THREE.BoxGeometry(0.34, 0.28, 0.34));
+
+      const trunkMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 })
+      );
+      const pineMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 })
+      );
+      const starMat = this.track(
+        new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xeab308,
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+        })
+      );
+      const baubleMats = [
+        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.2 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.2 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.2 })),
+      ];
+      const giftMats = [
+        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0x227cff, roughness: 0.4 })),
+        this.track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })),
+      ];
+
+      corners.forEach((c, idx) => {
+        const xmas = new THREE.Group();
+        xmas.position.set(c.x, 0, c.z);
+
+        const base = new THREE.Mesh(potGeo, trunkMat);
+        base.position.y = 0.2;
+        const t1 = new THREE.Mesh(cone1Geo, pineMat);
+        t1.position.y = 1.02;
+        const t2 = new THREE.Mesh(cone2Geo, pineMat);
+        t2.position.y = 1.72;
+        const t3 = new THREE.Mesh(cone3Geo, pineMat);
+        t3.position.y = 2.34;
+        const star = new THREE.Mesh(starGeo, starMat);
+        star.position.y = 2.86;
+        xmas.add(base, t1, t2, t3, star);
+
+        // Ornaments on tiers
+        for (let b = 0; b < 9; b++) {
+          const ang = (b * Math.PI * 2) / 4.5 + idx;
+          const tier = b < 5 ? 0 : 1;
+          const r = tier === 0 ? 0.62 : 0.44;
+          const y = tier === 0 ? 0.96 : 1.68;
+          const orb = new THREE.Mesh(baubleGeo, baubleMats[b % baubleMats.length]);
+          orb.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          xmas.add(orb);
+        }
+
+        // Gift boxes around base
+        const gDir = c.x < 0 ? 1 : -1;
+        for (let g = 0; g < 2; g++) {
+          const gift = new THREE.Mesh(giftGeo, giftMats[(idx + g) % giftMats.length]);
+          gift.position.set(gDir * (0.45 + g * 0.3), 0.14, g === 0 ? 0.45 : -0.35);
+          gift.rotation.y = g * 0.5;
+          xmas.add(gift);
+        }
+
+        this.roomGroup.add(xmas);
+      });
+
+      // 2. Cute 3D Snowman near front-right entrance corner
+      const snowman = new THREE.Group();
+      snowman.position.set(4.5, 0, halfL - 1.5);
+      snowman.rotation.y = -0.6;
+
+      const snowMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 })
+      );
+      const coalMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+      );
+      const carrotMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+      );
+      const scarfMat = this.track(
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 })
+      );
+
+      const sBot = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.45, 18, 16)), snowMat);
+      sBot.position.y = 0.42;
+      const sMid = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.33, 18, 16)), snowMat);
+      sMid.position.y = 1.04;
+      const sHead = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.24, 18, 16)), snowMat);
+      sHead.position.y = 1.52;
+
+      const scarf = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.23, 0.055, 10, 24)), scarfMat);
+      scarf.rotation.x = Math.PI / 2;
+      scarf.position.y = 1.32;
+
+      const nose = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.04, 0.22, 10)), carrotMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 1.52, 0.28);
+
+      const eyeGeo = this.track(new THREE.SphereGeometry(0.028, 8, 8));
+      const eyeL = new THREE.Mesh(eyeGeo, coalMat);
+      eyeL.position.set(-0.08, 1.58, 0.21);
+      const eyeR = new THREE.Mesh(eyeGeo, coalMat);
+      eyeR.position.set(0.08, 1.58, 0.21);
+
+      const brim = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 16)), coalMat);
+      brim.position.y = 1.72;
+      const crown = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 16)), coalMat);
+      crown.position.y = 1.86;
+
+      snowman.add(sBot, sMid, sHead, scarf, nose, eyeL, eyeR, brim, crown);
+      this.roomGroup.add(snowman);
+
+      // 3. Warm fairy-light orbs along upper wall trim
+      const fairyGeo = this.track(new THREE.SphereGeometry(0.06, 8, 8));
+      const fairyMat = this.track(new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      for (let fz = -halfL + 2; fz <= halfL - 2; fz += 2.8) {
+        for (const fx of [-width / 2 + 0.18, width / 2 - 0.18]) {
+          const orb = new THREE.Mesh(fairyGeo, fairyMat);
+          orb.position.set(fx, height - 0.22, fz);
+          this.roomGroup.add(orb);
+        }
+      }
+
+      this.createSeasonalParticles(340, height, width, length, [0xffffff, 0xe0f2fe], 0.13, 0.85, 0.22);
+    }
+  }
+
+  private createSeasonalParticles(
+    count: number,
+    height: number,
+    width: number,
+    length: number,
+    palette: number[],
+    size: number,
+    fallSpeed: number,
+    swayAmp: number,
+    isFloatUp = false
+  ): void {
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    const drifts = new Float32Array(count);
+    const phases = new Float32Array(count);
+
+    const colorObj = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * (width - 1.2);
+      positions[i * 3 + 1] = Math.random() * (height - 0.4) + 0.15;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * (length - 1.2);
+
+      colorObj.setHex(palette[i % palette.length]);
+      colors[i * 3] = colorObj.r;
+      colors[i * 3 + 1] = colorObj.g;
+      colors[i * 3 + 2] = colorObj.b;
+
+      speeds[i] = fallSpeed * (0.65 + Math.random() * 0.7);
+      drifts[i] = 0.6 + Math.random() * 0.9;
+      phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const geo = this.track(new THREE.BufferGeometry());
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+    const tex = this.track(createParticleTexture());
+    const mat = this.track(
+      new THREE.PointsMaterial({
+        size,
+        map: tex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      })
+    );
+
+    const points = new THREE.Points(geo, mat);
+    this.roomGroup.add(points);
+    this.seasonalParticles = {
+      points,
+      speeds,
+      drifts,
+      phases,
+      swayAmp,
+      isFloatUp,
+    };
+  }
+
   private buildExhibitMesh(placement: ExhibitPlacement): void {
     const { exhibit, x, y, z, rotY } = placement;
     const group = new THREE.Group();
@@ -755,15 +1417,23 @@ export class GalleryEngine {
     const frameH = 1.84;
 
     const frameColor =
-      this.theme === "manabie-signal" || this.theme === "manabie-spark"
-        ? 0x0a2777
-        : this.theme === "manabie-groves"
-          ? 0x04422f
-          : this.theme === "classic"
-            ? 0xc49b3d
-            : this.theme === "cyberpunk"
-              ? 0x1e293b
-              : 0x1f2937;
+      this.theme === "season-spring"
+        ? 0x7f1d1d
+        : this.theme === "season-summer"
+          ? 0x0369a1
+          : this.theme === "season-autumn"
+            ? 0x7c2d12
+            : this.theme === "season-winter"
+              ? 0x14532d
+              : this.theme === "manabie-signal" || this.theme === "manabie-spark"
+                ? 0x0a2777
+                : this.theme === "manabie-groves"
+                  ? 0x04422f
+                  : this.theme === "classic"
+                    ? 0xc49b3d
+                    : this.theme === "cyberpunk"
+                      ? 0x1e293b
+                      : 0x1f2937;
 
     // Outer beveled-look frame
     const frameGeo = this.track(new THREE.BoxGeometry(frameW, frameH, 0.1));
@@ -793,15 +1463,23 @@ export class GalleryEngine {
     // Glow border (shown on hover)
     const glowGeo = this.track(new THREE.BoxGeometry(frameW + 0.14, frameH + 0.14, 0.04));
     const glowColor =
-      this.theme === "manabie-signal" || this.theme === "manabie-groves"
-        ? 0x08deaa
-        : this.theme === "manabie-spark"
-          ? 0xffe565
-          : this.theme === "cyberpunk"
-            ? 0x227cff
-            : this.theme === "classic"
-              ? 0xffe565
-              : 0x227cff;
+      this.theme === "season-spring"
+        ? 0xfacc15
+        : this.theme === "season-summer"
+          ? 0xfde047
+          : this.theme === "season-autumn"
+            ? 0xf59e0b
+            : this.theme === "season-winter"
+              ? 0x7dd3fc
+              : this.theme === "manabie-signal" || this.theme === "manabie-groves"
+                ? 0x08deaa
+                : this.theme === "manabie-spark"
+                  ? 0xffe565
+                  : this.theme === "cyberpunk"
+                    ? 0x227cff
+                    : this.theme === "classic"
+                      ? 0xffe565
+                      : 0x227cff;
     const glowMat = this.track(
       new THREE.MeshBasicMaterial({
         color: glowColor,
@@ -1136,7 +1814,7 @@ export class GalleryEngine {
       }
     }
 
-    // Mascot pedestal push-out collision for Manabie Brand rooms
+    // Mascot pedestal push-out collision
     if (ROOM_THEMES[this.theme]?.hasMascots) {
       const minDist = 0.88;
       for (const m of this.layout.mascots) {
@@ -1148,6 +1826,26 @@ export class GalleryEngine {
           cz = m.z + (dz / dist) * minDist;
         } else if (dist <= 0.0001) {
           cx = m.x + minDist;
+        }
+      }
+    }
+
+    // Seasonal corner trees / props push-out collision
+    if (ROOM_THEMES[this.theme]?.category === "season") {
+      const obstacles = [...this.layout.corners];
+      if (this.theme === "season-winter") {
+        obstacles.push({ x: 4.5, z: this.layout.length / 2 - 1.5 });
+      }
+      const minDist = 1.15;
+      for (const obs of obstacles) {
+        const dx = cx - obs.x;
+        const dz = cz - obs.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.0001 && dist < minDist) {
+          cx = obs.x + (dx / dist) * minDist;
+          cz = obs.z + (dz / dist) * minDist;
+        } else if (dist <= 0.0001) {
+          cx = obs.x + minDist;
         }
       }
     }
@@ -1300,8 +1998,8 @@ export class GalleryEngine {
     }
 
     // Animate 3D Mana Mascots (gentle float, subtle halo pulse, face camera)
+    const elapsed = this.clock.elapsedTime;
     if (this.mascotAnimEntries.length > 0) {
-      const elapsed = this.clock.elapsedTime;
       for (const entry of this.mascotAnimEntries) {
         entry.sprite.position.y =
           entry.baseY + Math.sin(elapsed * 2.2 + entry.phase) * 0.065;
@@ -1312,6 +2010,47 @@ export class GalleryEngine {
         const haloPulse = 1 + Math.sin(elapsed * 2.8 + entry.phase) * 0.05;
         entry.ring.scale.set(haloPulse, 1, haloPulse);
       }
+    }
+
+    // Sway hanging seasonal lanterns
+    if (this.swayObjects.length > 0) {
+      for (const s of this.swayObjects) {
+        s.obj.rotation.z = Math.sin(elapsed * 1.4 + s.phase) * s.amp;
+      }
+    }
+
+    // Animate seasonal falling petals / leaves / snow / summer sparkles
+    if (this.seasonalParticles) {
+      const { points, speeds, drifts, phases, swayAmp, isFloatUp } =
+        this.seasonalParticles;
+      const posAttr = points.geometry.getAttribute(
+        "position"
+      ) as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const topY = this.layout.height - 0.25;
+      const halfW = this.layout.width / 2 - 0.5;
+      const halfL = this.layout.length / 2 - 0.5;
+
+      for (let i = 0; i < speeds.length; i++) {
+        const ix = i * 3;
+        if (isFloatUp) {
+          arr[ix + 1] += Math.sin(elapsed * drifts[i] + phases[i]) * speeds[i] * dt * 1.2;
+          if (arr[ix + 1] < 0.2) arr[ix + 1] = topY - 0.4;
+          if (arr[ix + 1] > topY) arr[ix + 1] = 0.25;
+        } else {
+          arr[ix + 1] -= speeds[i] * dt;
+          if (arr[ix + 1] < 0.08) {
+            arr[ix + 1] = topY;
+          }
+        }
+        arr[ix] += Math.sin(elapsed * drifts[i] + phases[i]) * swayAmp * dt;
+        arr[ix + 2] += Math.cos(elapsed * drifts[i] * 0.8 + phases[i]) * swayAmp * dt;
+        if (arr[ix] > halfW) arr[ix] = -halfW;
+        if (arr[ix] < -halfW) arr[ix] = halfW;
+        if (arr[ix + 2] > halfL) arr[ix + 2] = -halfL;
+        if (arr[ix + 2] < -halfL) arr[ix + 2] = halfL;
+      }
+      posAttr.needsUpdate = true;
     }
 
     this.updateHover();

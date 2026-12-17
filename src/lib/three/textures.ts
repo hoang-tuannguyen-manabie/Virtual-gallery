@@ -74,6 +74,99 @@ function drawCanvasSignalRings(
   ctx.restore();
 }
 
+function drawFivePetalBlossom(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  petalColor: string,
+  centerColor: string
+) {
+  ctx.save();
+  ctx.fillStyle = petalColor;
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+    const px = cx + Math.cos(angle) * (radius * 0.55);
+    const py = cy + Math.sin(angle) * (radius * 0.55);
+    ctx.beginPath();
+    ctx.arc(px, py, radius * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = centerColor;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSnowflake(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI) / 3;
+    const dx = Math.cos(a) * r;
+    const dy = Math.sin(a) * r;
+    ctx.beginPath();
+    ctx.moveTo(cx - dx, cy - dy);
+    ctx.lineTo(cx + dx, cy + dy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawMapleLeaf(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  rot: number,
+  color: string
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.lineTo(size * 0.28, -size * 0.32);
+  ctx.lineTo(size * 0.9, -size * 0.25);
+  ctx.lineTo(size * 0.42, size * 0.22);
+  ctx.lineTo(size * 0.58, size * 0.8);
+  ctx.lineTo(0, size * 0.45);
+  ctx.lineTo(-size * 0.58, size * 0.8);
+  ctx.lineTo(-size * 0.42, size * 0.22);
+  ctx.lineTo(-size * 0.9, -size * 0.25);
+  ctx.lineTo(-size * 0.28, -size * 0.32);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function createParticleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+  grad.addColorStop(0.55, "rgba(255, 255, 255, 0.85)");
+  grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -81,7 +174,6 @@ export function createFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d")!;
 
   if (theme === "manabie-signal") {
-    // Blank Page #F9F9F9 clean museum tiles with Open Sky #C2F5FF seams & Growth Pulse flecks
     ctx.fillStyle = "#f9f9f9";
     ctx.fillRect(0, 0, 512, 512);
     const tile = 128;
@@ -95,17 +187,16 @@ export function createFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
         ctx.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
       }
     }
-    // Subtle terrazzo flecks in Beacon Blue & Growth Pulse
     for (let i = 0; i < 160; i++) {
       const fx = (i * 89 + 17) % 512;
       const fy = (i * 157 + 43) % 512;
-      ctx.fillStyle = i % 3 === 0 ? "rgba(8, 222, 170, 0.14)" : "rgba(34, 124, 255, 0.1)";
+      ctx.fillStyle =
+        i % 3 === 0 ? "rgba(8, 222, 170, 0.14)" : "rgba(34, 124, 255, 0.1)";
       ctx.beginPath();
       ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (theme === "manabie-spark") {
-    // Soft Horizon #FFFEE6 & pale honey birch planks with Morning Glow warmth
     ctx.fillStyle = "#fffee6";
     ctx.fillRect(0, 0, 512, 512);
     const plankW = 64;
@@ -122,7 +213,6 @@ export function createFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
       }
     }
   } else if (theme === "manabie-groves") {
-    // Pale ash wood with delicate Fresh Leaf #C6F7E8 accent lines
     ctx.fillStyle = "#eef9f4";
     ctx.fillRect(0, 0, 512, 512);
     const plankW = 64;
@@ -137,6 +227,80 @@ export function createFloorTexture(theme: RoomTheme): THREE.CanvasTexture {
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
       }
+    }
+  } else if (theme === "season-spring") {
+    // Vietnamese rosewood planks with imperial gold decorative seams
+    ctx.fillStyle = "#622c1d";
+    ctx.fillRect(0, 0, 512, 512);
+    const plankW = 64;
+    const plankH = 128;
+    for (let x = 0; x < 512; x += plankW) {
+      for (let y = 0; y < 512; y += plankH) {
+        const offset = (x / plankW) % 2 === 0 ? 0 : 64;
+        const n = ((x * 5 + y * 9) % 18) - 9;
+        ctx.fillStyle = `rgb(${98 + n}, ${44 + Math.floor(n * 0.5)}, ${30 + Math.floor(n * 0.4)})`;
+        ctx.fillRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.14)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+      }
+    }
+  } else if (theme === "season-summer") {
+    // Sun-bleached coastal boardwalk planks with subtle sea-foam accents
+    ctx.fillStyle = "#f2dfb8";
+    ctx.fillRect(0, 0, 512, 512);
+    const plankW = 64;
+    const plankH = 170;
+    for (let x = 0; x < 512; x += plankW) {
+      for (let y = 0; y < 512; y += plankH) {
+        const offset = (x / plankW) % 2 === 0 ? 0 : 85;
+        const n = ((x * 7 + y * 13) % 16) - 8;
+        ctx.fillStyle = `rgb(${241 + Math.floor(n * 0.4)}, ${222 + Math.floor(n * 0.5)}, ${184 + n})`;
+        ctx.fillRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+        ctx.strokeStyle = "rgba(14, 165, 233, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+      }
+    }
+  } else if (theme === "season-autumn") {
+    // Warm amber-walnut hardwood planks
+    ctx.fillStyle = "#854f2b";
+    ctx.fillRect(0, 0, 512, 512);
+    const plankW = 64;
+    const plankH = 170;
+    for (let x = 0; x < 512; x += plankW) {
+      for (let y = 0; y < 512; y += plankH) {
+        const offset = (x / plankW) % 2 === 0 ? 0 : 85;
+        const n = ((x * 9 + y * 11) % 20) - 10;
+        ctx.fillStyle = `rgb(${135 + n}, ${80 + Math.floor(n * 0.7)}, ${43 + Math.floor(n * 0.5)})`;
+        ctx.fillRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.15)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1, (y + offset) % 512, plankW - 2, plankH - 2);
+      }
+    }
+  } else if (theme === "season-winter") {
+    // Frosted pale ice-blue stone/wood tiles with snow speckles
+    ctx.fillStyle = "#e2f0fa";
+    ctx.fillRect(0, 0, 512, 512);
+    const tile = 128;
+    for (let x = 0; x < 512; x += tile) {
+      for (let y = 0; y < 512; y += tile) {
+        const alt = ((x / tile + y / tile) % 2) === 0;
+        ctx.fillStyle = alt ? "#e6f3fc" : "#d6e9f8";
+        ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
+      }
+    }
+    for (let i = 0; i < 120; i++) {
+      const sx = (i * 97 + 23) % 512;
+      const sy = (i * 149 + 11) % 512;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
   } else if (theme === "cyberpunk") {
     ctx.fillStyle = "#080c18";
@@ -206,7 +370,6 @@ export function createWallTexture(theme: RoomTheme): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d")!;
 
   if (theme === "manabie-signal") {
-    // First Light #DEFEFF upper wall, subtle Soft Horizon bottom band, crisp Beacon Blue rings + Growth Pulse nodes
     ctx.fillStyle = "#defeff";
     ctx.fillRect(0, 0, 512, 396);
     ctx.fillStyle = "#fffee6";
@@ -231,7 +394,6 @@ export function createWallTexture(theme: RoomTheme): THREE.CanvasTexture {
       6
     );
   } else if (theme === "manabie-spark") {
-    // Soft Horizon #FFFEE6 upper wall with Morning Glow #FFFAC2 dado band + Beacon Blue rule
     ctx.fillStyle = "#fffee6";
     ctx.fillRect(0, 0, 512, 392);
     ctx.fillStyle = "#fffac2";
@@ -256,7 +418,6 @@ export function createWallTexture(theme: RoomTheme): THREE.CanvasTexture {
       6
     );
   } else if (theme === "manabie-groves") {
-    // New Dawn #E6FFF8 gallery wall with Fresh Leaf #C6F7E8 dado & Learning Groves #04422F molding
     ctx.fillStyle = "#e6fff8";
     ctx.fillRect(0, 0, 512, 392);
     ctx.fillStyle = "#c6f7e8";
@@ -280,6 +441,86 @@ export function createWallTexture(theme: RoomTheme): THREE.CanvasTexture {
       2,
       6
     );
+  } else if (theme === "season-spring") {
+    // Festive Tết cream wall with hoa mai & hoa đào blossoms + crimson wainscoting
+    ctx.fillStyle = "#fff7e8";
+    ctx.fillRect(0, 0, 512, 392);
+    ctx.fillStyle = "#991b1b";
+    ctx.fillRect(0, 392, 512, 120);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(0, 389, 512, 5);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(0, 26, 512, 4);
+
+    // Subtle delicate branches & blossoms near top corners
+    ctx.strokeStyle = "rgba(120, 53, 15, 0.25)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 80);
+    ctx.quadraticCurveTo(95, 110, 165, 68);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(512, 95);
+    ctx.quadraticCurveTo(420, 125, 355, 76);
+    ctx.stroke();
+
+    drawFivePetalBlossom(ctx, 72, 94, 15, "rgba(250, 204, 21, 0.65)", "#ea580c");
+    drawFivePetalBlossom(ctx, 130, 84, 12, "rgba(250, 204, 21, 0.65)", "#ea580c");
+    drawFivePetalBlossom(ctx, 435, 102, 15, "rgba(244, 114, 182, 0.65)", "#be185d");
+    drawFivePetalBlossom(ctx, 378, 86, 12, "rgba(244, 114, 182, 0.65)", "#be185d");
+  } else if (theme === "season-summer") {
+    // Coastal whitewashed boards + turquoise sea-breeze lower dado
+    ctx.fillStyle = "#f0f9ff";
+    ctx.fillRect(0, 0, 512, 390);
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
+    ctx.lineWidth = 2;
+    for (let x = 0; x < 512; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 390);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillRect(0, 390, 512, 122);
+    // Decorative wave crest
+    ctx.fillStyle = "#5eead4";
+    ctx.beginPath();
+    ctx.moveTo(0, 392);
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.quadraticCurveTo(x + 32, 378, x + 64, 392);
+    }
+    ctx.lineTo(512, 410);
+    ctx.lineTo(0, 410);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(0, 388, 512, 3);
+  } else if (theme === "season-autumn") {
+    // Warm parchment wall with maple leaves & burnt-sienna wainscoting
+    ctx.fillStyle = "#fbf2e3";
+    ctx.fillRect(0, 0, 512, 392);
+    ctx.fillStyle = "#9a3412";
+    ctx.fillRect(0, 392, 512, 120);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(0, 389, 512, 5);
+
+    drawMapleLeaf(ctx, 85, 95, 16, -0.3, "rgba(234, 88, 12, 0.25)");
+    drawMapleLeaf(ctx, 430, 110, 18, 0.4, "rgba(220, 38, 38, 0.22)");
+    drawMapleLeaf(ctx, 255, 72, 13, 0.15, "rgba(245, 158, 11, 0.26)");
+  } else if (theme === "season-winter") {
+    // Crisp frosty ice-blue upper wall with snowflakes + deep pine green wainscoting
+    ctx.fillStyle = "#e8f4fd";
+    ctx.fillRect(0, 0, 512, 392);
+    ctx.fillStyle = "#14532d";
+    ctx.fillRect(0, 392, 512, 120);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(0, 386, 512, 4);
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(0, 390, 512, 3);
+
+    drawSnowflake(ctx, 78, 92, 16, "rgba(255, 255, 255, 0.85)");
+    drawSnowflake(ctx, 240, 68, 12, "rgba(56, 189, 248, 0.4)");
+    drawSnowflake(ctx, 424, 108, 18, "rgba(255, 255, 255, 0.85)");
   } else if (theme === "cyberpunk") {
     ctx.fillStyle = "#101629";
     ctx.fillRect(0, 0, 512, 512);
@@ -331,8 +572,7 @@ export function createFloorSignalDecalTexture(
     theme === "manabie-groves"
       ? "rgba(4, 66, 47, 0.24)"
       : "rgba(34, 124, 255, 0.28)";
-  const nodeColor =
-    theme === "manabie-spark" ? "#227cff" : "#08deaa";
+  const nodeColor = theme === "manabie-spark" ? "#227cff" : "#08deaa";
 
   drawCanvasSignalRings(
     ctx,
@@ -351,7 +591,6 @@ export function createFloorSignalDecalTexture(
     8
   );
 
-  // Inner emblem badge
   ctx.fillStyle =
     theme === "manabie-groves"
       ? "rgba(8, 222, 170, 0.14)"
@@ -382,17 +621,34 @@ export function createMascotTagTexture(
   ctx.fill();
 
   const borderColor =
-    theme === "manabie-groves"
-      ? "#08deaa"
-      : theme === "manabie-spark"
-        ? "#ffe565"
-        : "#227cff";
+    theme === "season-spring"
+      ? "#dc2626"
+      : theme === "season-summer"
+        ? "#0ea5e9"
+        : theme === "season-autumn"
+          ? "#ea580c"
+          : theme === "season-winter"
+            ? "#0284c7"
+            : theme === "manabie-groves"
+              ? "#08deaa"
+              : theme === "manabie-spark"
+                ? "#ffe565"
+                : "#227cff";
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 6;
   ctx.stroke();
 
-  // Growth Pulse indicator dot
-  ctx.fillStyle = "#08deaa";
+  const dotColor =
+    theme === "season-spring"
+      ? "#facc15"
+      : theme === "season-summer"
+        ? "#14b8a6"
+        : theme === "season-autumn"
+          ? "#f59e0b"
+          : theme === "season-winter"
+            ? "#16a34a"
+            : "#08deaa";
+  ctx.fillStyle = dotColor;
   ctx.beginPath();
   ctx.arc(42, 64, 10, 0, Math.PI * 2);
   ctx.fill();
@@ -421,15 +677,32 @@ export function createWebPreviewTexture(
     theme === "manabie-signal" ||
     theme === "manabie-spark" ||
     theme === "manabie-groves";
+  const isSeason =
+    theme === "season-spring" ||
+    theme === "season-summer" ||
+    theme === "season-autumn" ||
+    theme === "season-winter";
+  const isLightCard = isBrand || isSeason;
 
   const seed = hashString(exhibit.id + exhibit.title);
   const hue1 = seed % 360;
   const hue2 = (hue1 + 52) % 360;
 
-  if (isBrand) {
-    // Bright Manabie System Layout card
+  if (isLightCard) {
     const grad = ctx.createLinearGradient(0, 0, 1024, 640);
-    if (theme === "manabie-spark") {
+    if (theme === "season-spring") {
+      grad.addColorStop(0, "#fff8ec");
+      grad.addColorStop(1, "#fef08a");
+    } else if (theme === "season-summer") {
+      grad.addColorStop(0, "#e0f2fe");
+      grad.addColorStop(1, "#ccfbf1");
+    } else if (theme === "season-autumn") {
+      grad.addColorStop(0, "#fff7ed");
+      grad.addColorStop(1, "#fed7aa");
+    } else if (theme === "season-winter") {
+      grad.addColorStop(0, "#f0f9ff");
+      grad.addColorStop(1, "#dbeafe");
+    } else if (theme === "manabie-spark") {
       grad.addColorStop(0, "#fffee6");
       grad.addColorStop(1, "#fffac2");
     } else if (theme === "manabie-groves") {
@@ -442,23 +715,33 @@ export function createWebPreviewTexture(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 640);
 
-    drawCanvasSignalRings(
-      ctx,
-      960,
-      80,
-      [180, 290, 400, 510],
-      [
-        { ringIdx: 0, angleDeg: 145 },
-        { ringIdx: 1, angleDeg: 168 },
-        { ringIdx: 2, angleDeg: 132 },
-      ],
-      "rgba(34, 124, 255, 0.2)",
-      "#08deaa",
-      2.5,
-      8
-    );
+    if (isBrand) {
+      drawCanvasSignalRings(
+        ctx,
+        960,
+        80,
+        [180, 290, 400, 510],
+        [
+          { ringIdx: 0, angleDeg: 145 },
+          { ringIdx: 1, angleDeg: 168 },
+          { ringIdx: 2, angleDeg: 132 },
+        ],
+        "rgba(34, 124, 255, 0.2)",
+        "#08deaa",
+        2.5,
+        8
+      );
+    } else if (theme === "season-spring") {
+      drawFivePetalBlossom(ctx, 900, 160, 44, "rgba(250, 204, 21, 0.45)", "#dc2626");
+      drawFivePetalBlossom(ctx, 810, 520, 32, "rgba(244, 114, 182, 0.35)", "#be185d");
+    } else if (theme === "season-autumn") {
+      drawMapleLeaf(ctx, 890, 180, 52, 0.25, "rgba(234, 88, 12, 0.2)");
+      drawMapleLeaf(ctx, 820, 510, 36, -0.35, "rgba(220, 38, 38, 0.18)");
+    } else if (theme === "season-winter") {
+      drawSnowflake(ctx, 890, 180, 48, "rgba(14, 165, 233, 0.28)");
+      drawSnowflake(ctx, 810, 510, 34, "rgba(255, 255, 255, 0.8)");
+    }
 
-    // Light Chrome Bar
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 1024, 68);
     ctx.fillStyle = "#e5e5e5";
@@ -483,7 +766,6 @@ export function createWebPreviewTexture(
     ctx.fillRect(0, 67, 1024, 2);
   }
 
-  // Traffic dots
   const dotColors = ["#227cff", "#08deaa", "#ffe565"];
   dotColors.forEach((c, idx) => {
     ctx.fillStyle = c;
@@ -492,16 +774,15 @@ export function createWebPreviewTexture(
     ctx.fill();
   });
 
-  // URL bar
   const urlText =
     exhibit.type === "web-link"
       ? exhibit.externalUrl ?? "https://student-project.web"
       : `manabie-gallery://sites/${exhibit.id}/${exhibit.entryFile ?? "index.html"}`;
-  ctx.fillStyle = isBrand ? "#f9f9f9" : "rgba(255,255,255,0.08)";
+  ctx.fillStyle = isLightCard ? "#f9f9f9" : "rgba(255,255,255,0.08)";
   ctx.beginPath();
   ctx.roundRect(128, 16, 760, 36, 18);
   ctx.fill();
-  ctx.fillStyle = isBrand ? "#0a2777" : "#c2f5ff";
+  ctx.fillStyle = isLightCard ? "#0a2777" : "#c2f5ff";
   ctx.font = "500 18px sans-serif";
   ctx.fillText(
     urlText.length > 62 ? urlText.slice(0, 59) + "..." : urlText,
@@ -509,26 +790,26 @@ export function createWebPreviewTexture(
     40
   );
 
-  // Category Pill
   const meta = EXHIBIT_TYPE_META[exhibit.type];
   ctx.fillStyle = meta.color;
   ctx.beginPath();
   ctx.roundRect(64, 128, 210, 42, 21);
   ctx.fill();
-  ctx.fillStyle = exhibit.type === "digital-art" || exhibit.type === "html-file" ? "#08143a" : "#ffffff";
+  ctx.fillStyle =
+    exhibit.type === "digital-art" || exhibit.type === "html-file"
+      ? "#08143a"
+      : "#ffffff";
   ctx.font = "700 19px sans-serif";
   ctx.fillText(meta.shortLabel, 86, 155);
 
-  // Title
-  ctx.fillStyle = isBrand ? "#08143a" : "#f8fafc";
+  ctx.fillStyle = isLightCard ? "#08143a" : "#f8fafc";
   ctx.font = "700 46px Cabin, sans-serif";
   const lines = wrapText(ctx, exhibit.title, 896, 2);
   lines.forEach((line, idx) => {
     ctx.fillText(line, 64, 240 + idx * 58);
   });
 
-  // Author & details
-  ctx.fillStyle = isBrand ? "#0a2777" : "#e2e8f0";
+  ctx.fillStyle = isLightCard ? "#0a2777" : "#e2e8f0";
   ctx.font = "600 26px sans-serif";
   ctx.fillText(
     `Tác giả: ${exhibit.studentName} (${exhibit.studentClass})`,
@@ -537,7 +818,7 @@ export function createWebPreviewTexture(
   );
 
   if (exhibit.description) {
-    ctx.fillStyle = isBrand ? "#334155" : "rgba(226, 232, 240, 0.78)";
+    ctx.fillStyle = isLightCard ? "#334155" : "rgba(226, 232, 240, 0.78)";
     ctx.font = "400 22px sans-serif";
     const descLines = wrapText(ctx, exhibit.description, 880, 2);
     descLines.forEach((line, idx) => {
@@ -545,9 +826,20 @@ export function createWebPreviewTexture(
     });
   }
 
-  // Interactive CTA button visual
-  ctx.fillStyle = isBrand ? "#227cff" : "rgba(255, 255, 255, 0.14)";
-  ctx.strokeStyle = isBrand ? "#0a2777" : meta.color;
+  const ctaFill =
+    theme === "season-spring"
+      ? "#dc2626"
+      : theme === "season-summer"
+        ? "#0284c7"
+        : theme === "season-autumn"
+          ? "#ea580c"
+          : theme === "season-winter"
+            ? "#0369a1"
+            : isBrand
+              ? "#227cff"
+              : "rgba(255, 255, 255, 0.14)";
+  ctx.fillStyle = ctaFill;
+  ctx.strokeStyle = isLightCard ? "#08143a" : meta.color;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(64, 536, 430, 58, 14);
@@ -559,7 +851,7 @@ export function createWebPreviewTexture(
   ctx.fillText("▶  Bấm để chạy & trải nghiệm Web", 92, 573);
 
   if (exhibit.siteFileCount && exhibit.siteFileCount > 1) {
-    ctx.fillStyle = isBrand ? "#0a2777" : "rgba(255,255,255,0.75)";
+    ctx.fillStyle = isLightCard ? "#0a2777" : "rgba(255,255,255,0.75)";
     ctx.font = "600 20px sans-serif";
     ctx.fillText(`Gói gồm ${exhibit.siteFileCount} tệp`, 520, 572);
   }
@@ -582,23 +874,35 @@ export function createPlaqueTexture(
     theme === "modern" ||
     theme === "manabie-signal" ||
     theme === "manabie-spark" ||
-    theme === "manabie-groves";
+    theme === "manabie-groves" ||
+    theme === "season-spring" ||
+    theme === "season-summer" ||
+    theme === "season-autumn" ||
+    theme === "season-winter";
 
   ctx.fillStyle = isLightPlaque ? "#ffffff" : "#08143a";
   ctx.fillRect(0, 0, 512, 180);
 
   ctx.strokeStyle =
-    theme === "manabie-signal"
-      ? "#227cff"
-      : theme === "manabie-spark"
-        ? "#ffe565"
-        : theme === "manabie-groves"
-          ? "#08deaa"
-          : theme === "cyberpunk"
-            ? "#227cff"
-            : theme === "classic"
-              ? "#ffe565"
-              : "#c6c6c6";
+    theme === "season-spring"
+      ? "#dc2626"
+      : theme === "season-summer"
+        ? "#0ea5e9"
+        : theme === "season-autumn"
+          ? "#ea580c"
+          : theme === "season-winter"
+            ? "#0284c7"
+            : theme === "manabie-signal"
+              ? "#227cff"
+              : theme === "manabie-spark"
+                ? "#ffe565"
+                : theme === "manabie-groves"
+                  ? "#08deaa"
+                  : theme === "cyberpunk"
+                    ? "#227cff"
+                    : theme === "classic"
+                      ? "#ffe565"
+                      : "#c6c6c6";
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, 506, 174);
 
@@ -645,7 +949,6 @@ export function createBannerTexture(
     theme === "manabie-groves";
 
   if (isBrand) {
-    // Official Manabie System Layout: Open Sky / Soft Horizon / New Dawn split + Signal Rings
     ctx.fillStyle =
       theme === "manabie-spark"
         ? "#fffac2"
@@ -705,11 +1008,119 @@ export function createBannerTexture(
     ctx.font = "600 25px sans-serif";
     ctx.fillText(`Chủ trì: ${teacherName}`, 48, 198);
 
-    // Growth Pulse accent dot next to room label
     ctx.fillStyle = "#08deaa";
     ctx.beginPath();
     ctx.arc(955, 48, 12, 0, Math.PI * 2);
     ctx.fill();
+  } else if (theme === "season-spring") {
+    ctx.fillStyle = "#991b1b";
+    ctx.fillRect(0, 0, 1024, 256);
+
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 1008, 240);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 20, 984, 216);
+
+    drawFivePetalBlossom(ctx, 84, 84, 24, "#facc15", "#dc2626");
+    drawFivePetalBlossom(ctx, 940, 172, 24, "#f472b6", "#facc15");
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 22px Cabin, sans-serif";
+    ctx.fillText(`XUÂN TẾT NGUYÊN ĐÁN  •  MÃ PHÒNG: ${roomCode}`, 512, 66);
+
+    ctx.fillStyle = "#fff8ec";
+    ctx.font = "700 46px Cabin, sans-serif";
+    const lines = wrapText(ctx, title, 820, 1);
+    ctx.fillText(lines[0] ?? title, 512, 136);
+
+    ctx.fillStyle = "#fef08a";
+    ctx.font = "600 25px sans-serif";
+    ctx.fillText(`Chủ trì: ${teacherName}`, 512, 198);
+  } else if (theme === "season-summer") {
+    const g = ctx.createLinearGradient(0, 0, 1024, 256);
+    g.addColorStop(0, "#0284c7");
+    g.addColorStop(1, "#0d9488");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 1008, 240);
+
+    ctx.fillStyle = "rgba(253, 224, 71, 0.28)";
+    ctx.beginPath();
+    ctx.arc(935, 76, 46, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 22px Cabin, sans-serif";
+    ctx.fillText(`MÙA HÈ & BÃI BIỂN  •  MÃ PHÒNG: ${roomCode}`, 512, 66);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 46px Cabin, sans-serif";
+    const lines = wrapText(ctx, title, 840, 1);
+    ctx.fillText(lines[0] ?? title, 512, 136);
+
+    ctx.fillStyle = "#e0f2fe";
+    ctx.font = "600 25px sans-serif";
+    ctx.fillText(`Chủ trì: ${teacherName}`, 512, 198);
+  } else if (theme === "season-autumn") {
+    const g = ctx.createLinearGradient(0, 0, 1024, 256);
+    g.addColorStop(0, "#7c2d12");
+    g.addColorStop(1, "#b45309");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 1008, 240);
+
+    drawMapleLeaf(ctx, 88, 128, 34, -0.25, "rgba(251, 191, 36, 0.35)");
+    drawMapleLeaf(ctx, 936, 128, 34, 0.3, "rgba(251, 191, 36, 0.35)");
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fcd34d";
+    ctx.font = "700 22px Cabin, sans-serif";
+    ctx.fillText(`TRIỂN LÃM MÙA THU  •  MÃ PHÒNG: ${roomCode}`, 512, 66);
+
+    ctx.fillStyle = "#fffbeb";
+    ctx.font = "700 46px Cabin, sans-serif";
+    const lines = wrapText(ctx, title, 820, 1);
+    ctx.fillText(lines[0] ?? title, 512, 136);
+
+    ctx.fillStyle = "#fed7aa";
+    ctx.font = "600 25px sans-serif";
+    ctx.fillText(`Chủ trì: ${teacherName}`, 512, 198);
+  } else if (theme === "season-winter") {
+    const g = ctx.createLinearGradient(0, 0, 1024, 256);
+    g.addColorStop(0, "#0f2942");
+    g.addColorStop(1, "#14532d");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 256);
+
+    ctx.strokeStyle = "#bae6fd";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 1008, 240);
+
+    drawSnowflake(ctx, 86, 84, 26, "rgba(255, 255, 255, 0.7)");
+    drawSnowflake(ctx, 938, 172, 28, "rgba(186, 230, 253, 0.8)");
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 22px Cabin, sans-serif";
+    ctx.fillText(`GIÁNG SINH & MÙA ĐÔNG  •  MÃ PHÒNG: ${roomCode}`, 512, 66);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 46px Cabin, sans-serif";
+    const lines = wrapText(ctx, title, 820, 1);
+    ctx.fillText(lines[0] ?? title, 512, 136);
+
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "600 25px sans-serif";
+    ctx.fillText(`Chủ trì: ${teacherName}`, 512, 198);
   } else {
     ctx.fillStyle =
       theme === "cyberpunk"

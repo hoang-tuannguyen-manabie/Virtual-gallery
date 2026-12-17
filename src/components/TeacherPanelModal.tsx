@@ -330,47 +330,65 @@ function TeacherPanelBody({
                   <Palette className="h-3.5 w-3.5 text-[#227CFF]" />
                   Đổi kiểu phòng 3D trực tiếp
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {VALID_ROOM_THEMES.map((k) => {
-                    const t = ROOM_THEMES[k];
-                    const active = theme === k;
-                    return (
-                      <button
-                        key={k}
-                        onClick={() => {
-                          setTheme(k);
-                          void patchRoom({ theme: k });
-                        }}
-                        className={`rounded-xl border-2 p-2.5 text-left text-xs transition ${
-                          active
-                            ? "border-[#227CFF] bg-[#DEFEFF]/75 text-[#08143A]"
-                            : "border-[#E5E5E5] bg-[#F9F9F9] text-[#78787A] hover:border-[#227CFF]/50"
-                        }`}
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/10"
-                              style={{ backgroundColor: t.accentHex }}
-                            />
-                            <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/10"
-                              style={{ backgroundColor: t.secondaryHex }}
-                            />
-                          </div>
-                          {t.hasMascots && (
-                            <span className="rounded bg-[#E6FFF8] px-1.5 py-0.5 text-[9px] font-bold text-[#04422F]">
-                              Mascot
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-display font-bold leading-tight text-[#08143A]">
-                          {t.label}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                {(
+                  [
+                    { id: "brand", title: "Manabie Brand" },
+                    { id: "season", title: "Chủ đề 4 Mùa" },
+                    { id: "classic", title: "Kiến trúc Khác" },
+                  ] as const
+                ).map((group) => {
+                  const items = VALID_ROOM_THEMES.filter(
+                    (k) => ROOM_THEMES[k].category === group.id
+                  );
+                  return (
+                    <div key={group.id} className="mb-2.5 last:mb-0">
+                      <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#0A2777]">
+                        {group.title}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {items.map((k) => {
+                          const t = ROOM_THEMES[k];
+                          const active = theme === k;
+                          return (
+                            <button
+                              key={k}
+                              onClick={() => {
+                                setTheme(k);
+                                void patchRoom({ theme: k });
+                              }}
+                              className={`rounded-xl border-2 p-2.5 text-left text-xs transition ${
+                                active
+                                  ? "border-[#227CFF] bg-[#DEFEFF]/75 text-[#08143A]"
+                                  : "border-[#E5E5E5] bg-[#F9F9F9] text-[#78787A] hover:border-[#227CFF]/50"
+                              }`}
+                            >
+                              <div className="mb-1.5 flex items-center justify-between gap-1">
+                                <div className="flex items-center gap-1">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full border border-black/10"
+                                    style={{ backgroundColor: t.accentHex }}
+                                  />
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full border border-black/10"
+                                    style={{ backgroundColor: t.secondaryHex }}
+                                  />
+                                </div>
+                                {t.hasMascots && (
+                                  <span className="rounded bg-[#E6FFF8] px-1.5 py-0.5 text-[9px] font-bold text-[#04422F]">
+                                    {t.seasonBadge ?? "Mascot"}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-display font-bold leading-tight text-[#08143A]">
+                                {t.label}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Room Title & Description */}

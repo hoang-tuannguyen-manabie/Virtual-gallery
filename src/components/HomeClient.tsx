@@ -40,7 +40,10 @@ export function HomeClient({ initialRooms }: HomeClientProps) {
     useState<RoomTheme>("manabie-signal");
 
   const brandThemes = VALID_ROOM_THEMES.filter(
-    (k) => ROOM_THEMES[k].isBrandTheme
+    (k) => ROOM_THEMES[k].category === "brand"
+  );
+  const seasonThemes = VALID_ROOM_THEMES.filter(
+    (k) => ROOM_THEMES[k].category === "season"
   );
 
   function openCreateWithTheme(theme: RoomTheme) {
@@ -370,6 +373,90 @@ export function HomeClient({ initialRooms }: HomeClientProps) {
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Host phòng kiểu này
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Seasonal 3D Room Styles: Xuân, Hạ, Thu, Đông */}
+        <section className="mt-12">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#FFFAC2] px-3 py-1 text-[11px] font-bold text-[#3E3000]">
+                <span className="h-2 w-2 rounded-full bg-[#227CFF]" />
+                Chủ đề 4 Mùa • Trang trí 3D & Hiệu ứng động
+              </div>
+              <h2 className="mt-2 font-display text-2xl font-bold text-[#08143A]">
+                Phong cách phòng theo mùa: Xuân • Hạ • Thu • Đông
+              </h2>
+              <p className="text-sm text-[#78787A]">
+                Trải nghiệm không khí Tết Việt, biển xanh mùa hè, rừng phong thu vàng và Giáng Sinh tuyết rơi cùng Mascot Mana
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {seasonThemes.map((key) => {
+              const meta = ROOM_THEMES[key];
+              const cardBg =
+                key === "season-spring"
+                  ? "bg-gradient-to-br from-[#FFF8EC] to-[#FEF08A]/55 border-[#FCA5A5]"
+                  : key === "season-summer"
+                    ? "bg-gradient-to-br from-[#F0F9FF] to-[#CCFBF1]/70 border-[#7DD3FC]"
+                    : key === "season-autumn"
+                      ? "bg-gradient-to-br from-[#FFF7ED] to-[#FED7AA]/65 border-[#FDBA74]"
+                      : "bg-gradient-to-br from-[#F0F9FF] to-[#DBEAFE] border-[#93C5FD]";
+
+              return (
+                <div
+                  key={key}
+                  className={`relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${cardBg}`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#08143A] shadow-xs">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: meta.accentHex }}
+                          />
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: meta.secondaryHex }}
+                          />
+                          {meta.seasonBadge}
+                        </span>
+                      </div>
+
+                      {meta.mascotPreview && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={meta.mascotPreview}
+                          alt={meta.label}
+                          className="h-14 w-14 shrink-0 object-contain drop-shadow-md"
+                        />
+                      )}
+                    </div>
+
+                    <h3 className="mt-2 font-display text-base font-bold text-[#08143A]">
+                      {meta.label}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#0A2777]/85">
+                      {meta.subtitle}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openCreateWithTheme(key)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#0A2777] shadow-sm transition hover:bg-[#227CFF] hover:text-white"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Host phòng mùa này
                     </button>
                   </div>
                 </div>

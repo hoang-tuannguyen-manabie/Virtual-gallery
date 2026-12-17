@@ -201,58 +201,80 @@ export function CreateRoomModal({
                   <Palette className="h-3.5 w-3.5 text-[#227CFF]" />
                   Kiểu phòng kiến trúc 3D
                 </label>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  {VALID_ROOM_THEMES.map((key) => {
-                    const t = ROOM_THEMES[key];
-                    const selected = theme === key;
-                    return (
-                      <button
-                        type="button"
-                        key={key}
-                        onClick={() => setTheme(key)}
-                        className={`relative rounded-2xl border-2 p-3 text-left transition ${
-                          selected
-                            ? "border-[#227CFF] bg-[#DEFEFF]/75 ring-2 ring-[#C2F5FF]"
-                            : "border-[#E5E5E5] bg-[#F9F9F9] hover:border-[#227CFF]/50"
+                {(
+                  [
+                    { id: "brand", title: "Manabie Brand + Mascot" },
+                    { id: "season", title: "Chủ đề 4 Mùa: Xuân • Hạ • Thu • Đông" },
+                    { id: "classic", title: "Kiến trúc Khác" },
+                  ] as const
+                ).map((group) => {
+                  const items = VALID_ROOM_THEMES.filter(
+                    (k) => ROOM_THEMES[k].category === group.id
+                  );
+                  return (
+                    <div key={group.id} className="mb-3 last:mb-0">
+                      <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0A2777]">
+                        {group.title}
+                      </div>
+                      <div
+                        className={`grid grid-cols-1 gap-2 ${
+                          group.id === "season" ? "sm:grid-cols-2" : "sm:grid-cols-3"
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="h-3 w-3 rounded-full border border-black/10"
-                              style={{ backgroundColor: t.accentHex }}
-                            />
-                            <span
-                              className="h-3 w-3 rounded-full border border-black/10"
-                              style={{ backgroundColor: t.secondaryHex }}
-                            />
-                          </div>
-                          {t.mascotPreview && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={t.mascotPreview}
-                              alt=""
-                              className="h-7 w-7 shrink-0 object-contain"
-                            />
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="font-display text-xs font-bold text-[#08143A]">
-                            {t.label}
-                          </span>
-                          {t.hasMascots && (
-                            <span className="rounded-full bg-[#E6FFF8] px-1.5 py-0.5 text-[9px] font-bold text-[#04422F]">
-                              Brand + Mascot
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[#78787A]">
-                          {t.subtitle}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
+                        {items.map((key) => {
+                          const t = ROOM_THEMES[key];
+                          const selected = theme === key;
+                          return (
+                            <button
+                              type="button"
+                              key={key}
+                              onClick={() => setTheme(key)}
+                              className={`relative rounded-2xl border-2 p-3 text-left transition ${
+                                selected
+                                  ? "border-[#227CFF] bg-[#DEFEFF]/75 ring-2 ring-[#C2F5FF]"
+                                  : "border-[#E5E5E5] bg-[#F9F9F9] hover:border-[#227CFF]/50"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-black/10"
+                                    style={{ backgroundColor: t.accentHex }}
+                                  />
+                                  <span
+                                    className="h-3 w-3 rounded-full border border-black/10"
+                                    style={{ backgroundColor: t.secondaryHex }}
+                                  />
+                                </div>
+                                {t.mascotPreview && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={t.mascotPreview}
+                                    alt=""
+                                    className="h-7 w-7 shrink-0 object-contain"
+                                  />
+                                )}
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <span className="font-display text-xs font-bold text-[#08143A]">
+                                  {t.label}
+                                </span>
+                                {t.hasMascots && (
+                                  <span className="rounded-full bg-[#E6FFF8] px-1.5 py-0.5 text-[9px] font-bold text-[#04422F]">
+                                    {t.seasonBadge ? `${t.seasonBadge} + Mana` : "Brand + Mascot"}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#78787A]">
+                                {t.subtitle}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {error && (

@@ -28,6 +28,7 @@ export interface HallDimensions {
   placements: ExhibitPlacement[];
   benches: { x: number; z: number }[];
   mascots: MascotPlacement[];
+  corners: { x: number; z: number }[];
 }
 
 export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
@@ -122,7 +123,7 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
     benches.push({ x: 0, z: bz });
   }
 
-  // Place Mana Mascot kiosks at clear greeting & focal positions
+  // Place Mana Mascot kiosks clear of corner trees and exhibits
   const mascots: MascotPlacement[] = [
     {
       id: "mana-entrance-left",
@@ -140,15 +141,15 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
     },
     {
       id: "mana-back-left",
-      x: -4.75,
-      z: -halfL + 1.85,
+      x: -4.35,
+      z: -halfL + 2.45,
       spriteIndex: 2,
       greeting: "Cùng khám phá 3D!",
     },
     {
       id: "mana-back-right",
-      x: 4.75,
-      z: -halfL + 1.85,
+      x: 4.35,
+      z: -halfL + 2.45,
       spriteIndex: 3,
       greeting: "Tác phẩm thật tuyệt!",
     },
@@ -164,6 +165,14 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
     });
   }
 
+  // 4 architectural corners for seasonal trees / holiday props
+  const corners = [
+    { x: -5.85, z: -halfL + 1.25 },
+    { x: 5.85, z: -halfL + 1.25 },
+    { x: -5.85, z: halfL - 1.35 },
+    { x: 5.85, z: halfL - 1.35 },
+  ];
+
   return {
     width,
     length,
@@ -171,5 +180,6 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
     placements,
     benches,
     mascots,
+    corners,
   };
 }
