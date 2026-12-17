@@ -1023,13 +1023,9 @@ export class GalleryEngine {
             targetHeight: 0.95,
             sway: { phase: i * 1.1 + lx * 0.4, amp: 0.05 },
             customizeMaterial: (mat) => {
-              if (mat.color.r > 0.65 && mat.color.g > 0.55) {
-                mat.color.setHex(0xfde047);
-                mat.emissive.setHex(0xdc2626);
-                mat.emissiveIntensity = 0.45;
-              } else {
-                mat.color.setHex(0x991b1b);
-              }
+              mat.color.setHex(0xffd6d6);
+              mat.emissive.setHex(0xb91c1c);
+              mat.emissiveIntensity = 0.28;
             },
           });
         }
@@ -1186,10 +1182,8 @@ export class GalleryEngine {
           targetHeight: 1.55,
           rotY: Math.atan2(-lx, -lz),
           customizeMaterial: (mat) => {
-            if (mat.color.r > 0.65 && mat.color.g > 0.55) {
-              mat.emissive.setHex(0xf59e0b);
-              mat.emissiveIntensity = 0.65;
-            }
+            mat.emissive.setHex(0xd97706);
+            mat.emissiveIntensity = 0.22;
           },
         });
       });
