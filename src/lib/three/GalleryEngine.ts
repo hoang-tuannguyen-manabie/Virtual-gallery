@@ -11,6 +11,7 @@ import {
   createWallTexture,
   createWebPreviewTexture,
 } from "./textures";
+import { loadNormalizedModel } from "./modelLoader";
 
 export interface VisitorPose {
   x: number;
@@ -162,6 +163,7 @@ export class GalleryEngine {
   private seasonalParticles: SeasonalParticleSystem | null = null;
   private swayObjects: { obj: THREE.Object3D; phase: number; amp: number }[] = [];
   private hitMeshes: THREE.Object3D[] = [];
+  private sceneVersion = 0;
   private floorMesh: THREE.Mesh | null = null;
   private targetRing: THREE.Mesh | null = null;
   private targetRingTimer = 0;
@@ -382,6 +384,7 @@ export class GalleryEngine {
   }
 
   private rebuildScene(): void {
+    this.sceneVersion++;
     this.clearGroup(this.roomGroup);
     this.clearGroup(this.exhibitsGroup);
     this.disposeTracked();
@@ -685,68 +688,38 @@ export class GalleryEngine {
     frontBanner.rotation.y = Math.PI;
     this.roomGroup.add(frontBanner);
 
-    // Central Museum Benches
-    const benchTopMat = this.track(
-      new THREE.MeshStandardMaterial({
-        color:
-          this.theme === "manabie-signal"
-            ? 0xffffff
-            : this.theme === "manabie-spark"
-              ? 0xfffac2
-              : this.theme === "manabie-groves"
-                ? 0xc6f7e8
-                : this.theme === "season-spring"
-                  ? 0xfef08a
-                  : this.theme === "season-summer"
-                    ? 0xf5e6c8
-                    : this.theme === "season-autumn"
-                      ? 0xd97706
-                      : this.theme === "season-winter"
-                        ? 0xf8fafc
-                        : this.theme === "cyberpunk"
-                          ? 0x1e293b
-                          : this.theme === "classic"
-                            ? 0x3e2214
-                            : 0xd6cfc2,
-        roughness: 0.45,
-      })
-    );
-    const benchLegMat = this.track(
-      new THREE.MeshStandardMaterial({
-        color:
-          this.theme === "season-spring"
-            ? 0x991b1b
-            : this.theme === "season-summer"
-              ? 0x0284c7
-              : this.theme === "season-autumn"
-                ? 0x7c2d12
-                : this.theme === "season-winter"
-                  ? 0x14532d
-                  : isBrand
-                    ? this.theme === "manabie-groves"
-                      ? 0x04422f
-                      : 0x0a2777
-                    : 0x1e293b,
-        metalness: 0.45,
-        roughness: 0.38,
-      })
-    );
-    const benchTopGeo = this.track(new THREE.BoxGeometry(1.1, 0.1, 2.5));
-    const benchLegGeo = this.track(new THREE.BoxGeometry(0.85, 0.42, 0.18));
-
+    // Central Museum Benches (real 3D GLB models)
     for (const b of benches) {
-      const benchGroup = new THREE.Group();
-      benchGroup.position.set(b.x, 0, b.z);
-      const top = new THREE.Mesh(benchTopGeo, benchTopMat);
-      top.position.y = 0.47;
-      top.castShadow = true;
-      top.receiveShadow = true;
-      const leg1 = new THREE.Mesh(benchLegGeo, benchLegMat);
-      leg1.position.set(0, 0.21, -0.9);
-      const leg2 = new THREE.Mesh(benchLegGeo, benchLegMat);
-      leg2.position.set(0, 0.21, 0.9);
-      benchGroup.add(top, leg1, leg2);
-      this.roomGroup.add(benchGroup);
+      const benchUrl =
+        this.theme === "season-autumn" || this.theme === "season-winter"
+          ? "/models/holiday-bench.glb"
+          : "/models/bench-cushion.glb";
+      const targetHeight =
+        benchUrl === "/models/holiday-bench.glb" ? 0.85 : 0.78;
+      this.placeGlbModel(benchUrl, {
+        x: b.x,
+        y: 0,
+        z: b.z,
+        rotY: Math.PI / 2,
+        targetHeight,
+        customizeMaterial:
+          this.theme === "manabie-signal" ||
+          this.theme === "manabie-spark" ||
+          this.theme === "manabie-groves"
+            ? (mat) => {
+                // Softly tint light cushion tones to fit Manabie brand halls
+                if (mat.color.r > 0.55 && mat.color.g > 0.55 && mat.color.b > 0.55) {
+                  mat.color.setHex(
+                    this.theme === "manabie-spark"
+                      ? 0xfff3b0
+                      : this.theme === "manabie-groves"
+                        ? 0xc6f7e8
+                        : 0xc2f5ff
+                  );
+                }
+              }
+            : undefined,
+      });
     }
 
     // Build Animated Mana Mascots for Manabie Brand & Seasonal rooms
@@ -754,15 +727,129 @@ export class GalleryEngine {
       this.buildMascotKiosks();
     }
 
-    // Build Seasonal 3D Trees, Hanging Lanterns, Beach Props, Snowman & Particles
+    // Build Seasonal or Brand/Classic 3D GLB Decor
     if (isSeason) {
       this.buildSeasonalDecor();
+    } else {
+      this.buildStandardRoomDecor();
     }
 
     // Build Exhibits
     for (const placement of placements) {
       this.buildExhibitMesh(placement);
     }
+  }
+
+  private placeGlbModel(
+    url: string,
+    config: {
+      x: number;
+      y?: number;
+      z: number;
+      rotY?: number;
+      rotX?: number;
+      rotZ?: number;
+      targetHeight?: number;
+      customizeMaterial?: (mat: THREE.MeshStandardMaterial, meshName: string) => void;
+      sway?: { phase: number; amp: number };
+      parent?: THREE.Object3D;
+    }
+  ): void {
+    const version = this.sceneVersion;
+    loadNormalizedModel(url, {
+      targetHeight: config.targetHeight,
+      groundY: 0,
+      customizeMaterial: config.customizeMaterial,
+    })
+      .then(({ group, ownedMaterials }) => {
+        if (this.disposed || version !== this.sceneVersion) {
+          for (const m of ownedMaterials) {
+            try {
+              m.dispose();
+            } catch {
+              // ignore
+            }
+          }
+          return;
+        }
+        for (const m of ownedMaterials) {
+          this.track(m);
+        }
+        group.position.set(config.x, config.y ?? 0, config.z);
+        if (config.rotX) group.rotation.x = config.rotX;
+        if (config.rotY) group.rotation.y = config.rotY;
+        if (config.rotZ) group.rotation.z = config.rotZ;
+        (config.parent ?? this.roomGroup).add(group);
+        if (config.sway) {
+          this.swayObjects.push({
+            obj: group,
+            phase: config.sway.phase,
+            amp: config.sway.amp,
+          });
+        }
+      })
+      .catch(() => {
+        // Ignore individual model fetch errors cleanly
+      });
+  }
+
+  private buildStandardRoomDecor(): void {
+    const { corners } = this.layout;
+
+    if (this.theme === "classic") {
+      corners.forEach((c, idx) => {
+        const url =
+          idx % 2 === 0
+            ? "/models/statue-column.glb"
+            : "/models/statue-obelisk.glb";
+        this.placeGlbModel(url, {
+          x: c.x,
+          z: c.z,
+          targetHeight: idx % 2 === 0 ? 2.75 : 2.35,
+          rotY: Math.atan2(-c.x, -c.z),
+        });
+      });
+      return;
+    }
+
+    if (this.theme === "cyberpunk") {
+      corners.forEach((c) => {
+        this.placeGlbModel("/models/lamp-floor.glb", {
+          x: c.x,
+          z: c.z,
+          targetHeight: 2.2,
+          rotY: Math.atan2(-c.x, -c.z),
+          customizeMaterial: (mat) => {
+            if (mat.color.r > 0.7 && mat.color.g > 0.7) {
+              mat.emissive.setHex(0x227cff);
+              mat.emissiveIntensity = 0.85;
+            }
+          },
+        });
+      });
+      return;
+    }
+
+    // Manabie Brand rooms & Modern museum: lush potted plants + sleek floor lamps
+    corners.forEach((c, idx) => {
+      this.placeGlbModel(
+        idx % 2 === 0 ? "/models/potted-plant.glb" : "/models/plant-small.glb",
+        {
+          x: c.x,
+          z: c.z,
+          targetHeight: idx % 2 === 0 ? 1.65 : 1.25,
+          rotY: idx * 0.9,
+        }
+      );
+      const lampX = c.x + (c.x < 0 ? 0.65 : -0.65);
+      const lampZ = c.z + (c.z < 0 ? 0.55 : -0.55);
+      this.placeGlbModel("/models/lamp-floor.glb", {
+        x: lampX,
+        z: lampZ,
+        targetHeight: 2.15,
+        rotY: Math.atan2(-lampX, -lampZ),
+      });
+    });
   }
 
   private buildMascotKiosks(): void {
@@ -925,199 +1012,119 @@ export class GalleryEngine {
     const halfL = length / 2;
 
     if (this.theme === "season-spring") {
-      // 1. Hanging Red & Gold Tết Lanterns along the aisle ceiling
-      const cordGeo = this.track(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 8));
-      const bodyGeo = this.track(new THREE.SphereGeometry(0.32, 18, 14));
-      bodyGeo.scale(1, 0.82, 1);
-      const capGeo = this.track(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 16));
-      const tasselGeo = this.track(new THREE.CylinderGeometry(0.015, 0.05, 0.35, 10));
-
-      const cordMat = this.track(new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      const redMat = this.track(
-        new THREE.MeshStandardMaterial({
-          color: 0xdc2626,
-          emissive: 0x991b1b,
-          emissiveIntensity: 0.45,
-          roughness: 0.35,
-        })
-      );
-      const goldMat = this.track(
-        new THREE.MeshStandardMaterial({
-          color: 0xfacc15,
-          metalness: 0.55,
-          roughness: 0.3,
-        })
-      );
-
+      // 1. Real 3D Hanging Lanterns along the aisle ceiling (tinted crimson & gold)
       const lanternPositions = [-halfL + 4.5, 0, halfL - 4.5];
       lanternPositions.forEach((lz, i) => {
         for (const lx of [-2.3, 2.3]) {
-          const lantern = new THREE.Group();
-          lantern.position.set(lx, height, lz);
-
-          const cord = new THREE.Mesh(cordGeo, cordMat);
-          cord.position.y = -0.42;
-          const body = new THREE.Mesh(bodyGeo, redMat);
-          body.position.y = -0.95;
-          const topCap = new THREE.Mesh(capGeo, goldMat);
-          topCap.position.y = -0.7;
-          const botCap = new THREE.Mesh(capGeo, goldMat);
-          botCap.position.y = -1.2;
-          const tassel = new THREE.Mesh(tasselGeo, goldMat);
-          tassel.position.y = -1.4;
-
-          lantern.add(cord, body, topCap, botCap, tassel);
-          this.roomGroup.add(lantern);
-          this.swayObjects.push({
-            obj: lantern,
-            phase: i * 1.1 + lx * 0.4,
-            amp: 0.05,
+          this.placeGlbModel("/models/lantern-hanging.glb", {
+            x: lx,
+            y: height - 0.96,
+            z: lz,
+            targetHeight: 0.95,
+            sway: { phase: i * 1.1 + lx * 0.4, amp: 0.05 },
+            customizeMaterial: (mat) => {
+              if (mat.color.r > 0.65 && mat.color.g > 0.55) {
+                mat.color.setHex(0xfde047);
+                mat.emissive.setHex(0xdc2626);
+                mat.emissiveIntensity = 0.45;
+              } else {
+                mat.color.setHex(0x991b1b);
+              }
+            },
           });
         }
       });
 
-      // 2. Corner Hoa Mai (gold) & Hoa Đào (pink) Blossom Trees in red pots + lì xì envelopes
-      const potGeo = this.track(new THREE.CylinderGeometry(0.45, 0.34, 0.55, 20));
-      const trunkGeo = this.track(new THREE.CylinderGeometry(0.08, 0.13, 1.55, 12));
-      const branchGeo = this.track(new THREE.CylinderGeometry(0.035, 0.06, 0.9, 10));
-      const puffGeo = this.track(new THREE.SphereGeometry(0.36, 12, 10));
-      const lixiGeo = this.track(new THREE.BoxGeometry(0.09, 0.14, 0.02));
-
-      const potMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.35 })
-      );
-      const trunkMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 })
-      );
-      const maiMat = this.track(
-        new THREE.MeshStandardMaterial({
-          color: 0xfacc15,
-          emissive: 0xca8a04,
-          emissiveIntensity: 0.18,
-          roughness: 0.55,
-        })
-      );
-      const daoMat = this.track(
-        new THREE.MeshStandardMaterial({
-          color: 0xf472b6,
-          emissive: 0xdb2777,
-          emissiveIntensity: 0.16,
-          roughness: 0.55,
-        })
-      );
-      const lixiMat = this.track(
-        new THREE.MeshBasicMaterial({ color: 0xef4444 })
-      );
-
+      // 2. Corner Hoa Mai (gold) & Hoa Đào (pink) GLB Blossom Trees in lacquered red pots + flowers
       corners.forEach((c, idx) => {
-        const tree = new THREE.Group();
-        tree.position.set(c.x, 0, c.z);
+        const isMai = idx % 2 === 0;
+        this.placeGlbModel("/models/pot-large.glb", {
+          x: c.x,
+          z: c.z,
+          targetHeight: 0.6,
+          customizeMaterial: (mat) => {
+            mat.color.setHex(0xb91c1c);
+          },
+        });
+        this.placeGlbModel("/models/tree-blossom.glb", {
+          x: c.x,
+          y: 0.44,
+          z: c.z,
+          rotY: idx * 1.3,
+          targetHeight: 2.75,
+          customizeMaterial: (mat) => {
+            // Tint green canopy to Hoa Mai yellow or Hoa Đào pink while preserving brown trunk
+            if (mat.color.g > mat.color.r * 1.02 || mat.color.g > 0.42) {
+              mat.color.setHex(isMai ? 0xfacc15 : 0xf472b6);
+              mat.emissive.setHex(isMai ? 0xca8a04 : 0xdb2777);
+              mat.emissiveIntensity = 0.16;
+            }
+          },
+        });
 
-        const pot = new THREE.Mesh(potGeo, potMat);
-        pot.position.y = 0.27;
-        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-        trunk.position.y = 1.25;
-        tree.add(pot, trunk);
+        const dirX = c.x < 0 ? 0.62 : -0.62;
+        this.placeGlbModel(
+          isMai ? "/models/flower-yellow.glb" : "/models/flower-red.glb",
+          {
+            x: c.x + dirX,
+            z: c.z,
+            targetHeight: 0.42,
+          }
+        );
+      });
 
-        const blossomMat = idx % 2 === 0 ? maiMat : daoMat;
-        const puffs: [number, number, number, number][] = [
-          [0, 2.25, 0, 1.25],
-          [-0.45, 2.05, 0.28, 0.95],
-          [0.45, 2.1, -0.25, 0.95],
-          [0.2, 2.45, 0.32, 0.85],
-          [-0.22, 2.4, -0.3, 0.85],
-        ];
-        for (const [px, py, pz, s] of puffs) {
-          const b = new THREE.Mesh(puffGeo, blossomMat);
-          b.position.set(px, py, pz);
-          b.scale.setScalar(s);
-          tree.add(b);
-        }
-
-        for (let bIdx = 0; bIdx < 3; bIdx++) {
-          const br = new THREE.Mesh(branchGeo, trunkMat);
-          const ang = (bIdx * Math.PI * 2) / 3 + idx;
-          br.position.set(Math.cos(ang) * 0.28, 1.82, Math.sin(ang) * 0.28);
-          br.rotation.z = -Math.cos(ang) * 0.55;
-          br.rotation.x = Math.sin(ang) * 0.55;
-          tree.add(br);
-
-          const lx = new THREE.Mesh(lixiGeo, lixiMat);
-          lx.position.set(Math.cos(ang) * 0.55, 1.86, Math.sin(ang) * 0.55);
-          tree.add(lx);
-        }
-
-        this.roomGroup.add(tree);
+      // 3. Festive Red Entrance Banners
+      [-3.7, 3.7].forEach((bx) => {
+        this.placeGlbModel("/models/banner-red.glb", {
+          x: bx,
+          z: halfL - 0.55,
+          rotY: Math.PI,
+          targetHeight: 1.65,
+        });
       });
 
       this.createSeasonalParticles(220, height, width, length, [0xfde047, 0xf9a8d4], 0.14, 0.55, 0.35);
     } else if (this.theme === "season-summer") {
-      // 1. 4 Corner Tropical Palm Trees on Sand Mounds
-      const sandGeo = this.track(new THREE.CylinderGeometry(0.65, 0.95, 0.24, 24));
-      const segGeo = this.track(new THREE.CylinderGeometry(0.11, 0.14, 0.62, 10));
-      const frondGeo = this.track(new THREE.ConeGeometry(0.28, 1.45, 5));
-      frondGeo.scale(1, 1, 0.18);
-      const coconutGeo = this.track(new THREE.SphereGeometry(0.1, 10, 8));
-
-      const sandMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })
-      );
-      const barkMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.85 })
-      );
-      const leafMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.55, side: THREE.DoubleSide })
-      );
-      const cocoMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8 })
-      );
-
+      // 1. 4 Corner Real 3D Tropical Palm Trees on Sand & Foliage Patches
       corners.forEach((c, idx) => {
-        const palm = new THREE.Group();
-        palm.position.set(c.x, 0, c.z);
-
-        const mound = new THREE.Mesh(sandGeo, sandMat);
-        mound.position.y = 0.12;
-        palm.add(mound);
-
-        // Gently curved trunk toward center
-        const leanX = c.x < 0 ? 0.1 : -0.1;
-        let topX = 0;
-        let topY = 0.25;
-        for (let s = 0; s < 5; s++) {
-          const seg = new THREE.Mesh(segGeo, barkMat);
-          topX += leanX * (s * 0.25);
-          topY += 0.52;
-          seg.position.set(topX, topY - 0.22, 0);
-          seg.rotation.z = -leanX * (0.14 * s);
-          palm.add(seg);
-        }
-
-        const crownY = topY + 0.05;
-        for (let f = 0; f < 6; f++) {
-          const ang = (f * Math.PI * 2) / 6 + idx * 0.35;
-          const frondHolder = new THREE.Group();
-          frondHolder.position.set(topX, crownY, 0);
-          frondHolder.rotation.y = ang;
-
-          const frond = new THREE.Mesh(frondGeo, leafMat);
-          frond.rotation.z = -Math.PI / 2.65;
-          frond.position.set(0.68, -0.1, 0);
-          frondHolder.add(frond);
-          palm.add(frondHolder);
-        }
-
-        for (let k = 0; k < 3; k++) {
-          const ang = (k * Math.PI * 2) / 3;
-          const coco = new THREE.Mesh(coconutGeo, cocoMat);
-          coco.position.set(topX + Math.cos(ang) * 0.16, crownY - 0.12, Math.sin(ang) * 0.16);
-          palm.add(coco);
-        }
-
-        this.roomGroup.add(palm);
+        this.placeGlbModel("/models/patch-sand.glb", {
+          x: c.x,
+          z: c.z,
+          rotY: idx * 0.8,
+          targetHeight: 0.38,
+        });
+        this.placeGlbModel(
+          idx % 2 === 0 ? "/models/palm-bend.glb" : "/models/palm-straight.glb",
+          {
+            x: c.x,
+            y: 0.08,
+            z: c.z,
+            rotY: Math.atan2(-c.x, -c.z),
+            targetHeight: 3.55,
+          }
+        );
       });
 
-      // 2. Colorful Beach Umbrellas & Beach Balls near front corners
+      // 2. Beach Lounge Chairs, Row Boat, Treasure Chest + Beach Umbrellas
+      this.placeGlbModel("/models/boat-row.glb", {
+        x: -4.25,
+        z: halfL - 1.75,
+        rotY: 0.55,
+        targetHeight: 0.65,
+      });
+      this.placeGlbModel("/models/lounge-chair.glb", {
+        x: 4.35,
+        z: halfL - 1.75,
+        rotY: -2.45,
+        targetHeight: 0.88,
+      });
+      this.placeGlbModel("/models/chest.glb", {
+        x: 3.65,
+        z: -halfL + 1.35,
+        rotY: -0.5,
+        targetHeight: 0.58,
+      });
+
       const poleGeo = this.track(new THREE.CylinderGeometry(0.035, 0.035, 2.35, 10));
       const canopyGeo = this.track(new THREE.ConeGeometry(1.15, 0.45, 8));
       const ballGeo = this.track(new THREE.SphereGeometry(0.24, 16, 14));
@@ -1135,7 +1142,7 @@ export class GalleryEngine {
 
       [-1, 1].forEach((side, idx) => {
         const umb = new THREE.Group();
-        umb.position.set(side * 4.55, 0, halfL - 1.55);
+        umb.position.set(side * 4.85, 0, halfL - 1.35);
         const pole = new THREE.Mesh(poleGeo, poleMat);
         pole.position.y = 1.18;
         const canopy = new THREE.Mesh(canopyGeo, umbMats[idx]);
@@ -1145,193 +1152,112 @@ export class GalleryEngine {
         this.roomGroup.add(umb);
 
         const ball = new THREE.Mesh(ballGeo, ballMats[idx]);
-        ball.position.set(side * 3.85, 0.24, halfL - 1.2);
+        ball.position.set(side * 3.55, 0.24, halfL - 1.15);
         this.roomGroup.add(ball);
       });
 
       this.createSeasonalParticles(160, height, width, length, [0xfde047, 0x7dd3fc], 0.13, 0.2, 0.28, true);
     } else if (this.theme === "season-autumn") {
-      // 1. 4 Corner Autumn Maple Trees
-      const potGeo = this.track(new THREE.CylinderGeometry(0.45, 0.35, 0.52, 20));
-      const trunkGeo = this.track(new THREE.CylinderGeometry(0.11, 0.16, 1.75, 12));
-      const canopyGeo = this.track(new THREE.SphereGeometry(0.56, 14, 12));
-      const leafCarpetGeo = this.track(new THREE.CircleGeometry(0.95, 16));
-      leafCarpetGeo.rotateX(-Math.PI / 2);
-
-      const potMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.75 })
-      );
-      const trunkMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
-      );
-      const foliageMats = [
-        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 })),
-      ];
-      const carpetMat = this.track(
-        new THREE.MeshBasicMaterial({
-          color: 0xea580c,
-          transparent: true,
-          opacity: 0.32,
-        })
-      );
-
+      // 1. 4 Corner Real 3D Autumn Trees + Standing Glowing Lanterns
       corners.forEach((c, idx) => {
-        const tree = new THREE.Group();
-        tree.position.set(c.x, 0, c.z);
-
-        const carpet = new THREE.Mesh(leafCarpetGeo, carpetMat);
-        carpet.position.y = 0.014;
-        const pot = new THREE.Mesh(potGeo, potMat);
-        pot.position.y = 0.26;
-        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-        trunk.position.y = 1.32;
-        tree.add(carpet, pot, trunk);
-
-        const puffs: [number, number, number, number][] = [
-          [0, 2.55, 0, 1.2],
-          [-0.45, 2.28, 0.25, 0.92],
-          [0.45, 2.32, -0.22, 0.92],
-          [0.18, 2.78, 0.28, 0.85],
-          [-0.2, 2.72, -0.26, 0.85],
-        ];
-        puffs.forEach(([px, py, pz, s], pIdx) => {
-          const leaf = new THREE.Mesh(
-            canopyGeo,
-            foliageMats[(idx + pIdx) % foliageMats.length]
-          );
-          leaf.position.set(px, py, pz);
-          leaf.scale.setScalar(s);
-          tree.add(leaf);
+        this.placeGlbModel("/models/pot-large.glb", {
+          x: c.x,
+          z: c.z,
+          targetHeight: 0.56,
         });
+        this.placeGlbModel(
+          idx % 2 === 0
+            ? "/models/tree-fall-detailed.glb"
+            : "/models/tree-oak-fall.glb",
+          {
+            x: c.x,
+            y: 0.4,
+            z: c.z,
+            rotY: idx * 1.1,
+            targetHeight: 2.95,
+          }
+        );
 
-        this.roomGroup.add(tree);
+        const lx = c.x + (c.x < 0 ? 0.72 : -0.72);
+        const lz = c.z + (c.z < 0 ? 0.45 : -0.45);
+        this.placeGlbModel("/models/lantern-standing.glb", {
+          x: lx,
+          z: lz,
+          targetHeight: 1.55,
+          rotY: Math.atan2(-lx, -lz),
+          customizeMaterial: (mat) => {
+            if (mat.color.r > 0.65 && mat.color.g > 0.55) {
+              mat.emissive.setHex(0xf59e0b);
+              mat.emissiveIntensity = 0.65;
+            }
+          },
+        });
       });
 
       this.createSeasonalParticles(230, height, width, length, [0xf59e0b, 0xea580c, 0xdc2626], 0.16, 0.65, 0.42);
     } else if (this.theme === "season-winter") {
-      // 1. 4 Corner Decorated Christmas Trees + Wrapped Gift Boxes
-      const potGeo = this.track(new THREE.CylinderGeometry(0.32, 0.28, 0.4, 16));
-      const cone1Geo = this.track(new THREE.ConeGeometry(0.92, 1.25, 18));
-      const cone2Geo = this.track(new THREE.ConeGeometry(0.72, 1.05, 18));
-      const cone3Geo = this.track(new THREE.ConeGeometry(0.48, 0.85, 18));
-      const starGeo = this.track(new THREE.OctahedronGeometry(0.16, 0));
-      const baubleGeo = this.track(new THREE.SphereGeometry(0.065, 10, 8));
-      const giftGeo = this.track(new THREE.BoxGeometry(0.34, 0.28, 0.34));
-
-      const trunkMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 })
-      );
-      const pineMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 })
-      );
-      const starMat = this.track(
-        new THREE.MeshStandardMaterial({
-          color: 0xfacc15,
-          emissive: 0xeab308,
-          emissiveIntensity: 0.65,
-          roughness: 0.2,
-        })
-      );
-      const baubleMats = [
-        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.2 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.2 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.2 })),
-      ];
-      const giftMats = [
-        this.track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0x227cff, roughness: 0.4 })),
-        this.track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })),
-      ];
-
+      // 1. 4 Corner Real 3D Decorated Snow Christmas Trees + Presents & Candy Canes
       corners.forEach((c, idx) => {
-        const xmas = new THREE.Group();
-        xmas.position.set(c.x, 0, c.z);
+        this.placeGlbModel("/models/tree-christmas.glb", {
+          x: c.x,
+          z: c.z,
+          rotY: idx * 1.0,
+          targetHeight: 3.15,
+        });
 
-        const base = new THREE.Mesh(potGeo, trunkMat);
-        base.position.y = 0.2;
-        const t1 = new THREE.Mesh(cone1Geo, pineMat);
-        t1.position.y = 1.02;
-        const t2 = new THREE.Mesh(cone2Geo, pineMat);
-        t2.position.y = 1.72;
-        const t3 = new THREE.Mesh(cone3Geo, pineMat);
-        t3.position.y = 2.34;
-        const star = new THREE.Mesh(starGeo, starMat);
-        star.position.y = 2.86;
-        xmas.add(base, t1, t2, t3, star);
-
-        // Ornaments on tiers
-        for (let b = 0; b < 9; b++) {
-          const ang = (b * Math.PI * 2) / 4.5 + idx;
-          const tier = b < 5 ? 0 : 1;
-          const r = tier === 0 ? 0.62 : 0.44;
-          const y = tier === 0 ? 0.96 : 1.68;
-          const orb = new THREE.Mesh(baubleGeo, baubleMats[b % baubleMats.length]);
-          orb.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
-          xmas.add(orb);
-        }
-
-        // Gift boxes around base
-        const gDir = c.x < 0 ? 1 : -1;
-        for (let g = 0; g < 2; g++) {
-          const gift = new THREE.Mesh(giftGeo, giftMats[(idx + g) % giftMats.length]);
-          gift.position.set(gDir * (0.45 + g * 0.3), 0.14, g === 0 ? 0.45 : -0.35);
-          gift.rotation.y = g * 0.5;
-          xmas.add(gift);
-        }
-
-        this.roomGroup.add(xmas);
+        const dirX = c.x < 0 ? 0.65 : -0.65;
+        this.placeGlbModel("/models/present-cube.glb", {
+          x: c.x + dirX,
+          z: c.z + (c.z < 0 ? 0.48 : -0.48),
+          rotY: 0.35,
+          targetHeight: 0.46,
+        });
+        this.placeGlbModel("/models/present-round.glb", {
+          x: c.x + dirX * 0.45,
+          z: c.z + (c.z < 0 ? 0.72 : -0.72),
+          rotY: -0.4,
+          targetHeight: 0.42,
+        });
+        this.placeGlbModel("/models/candy-cane.glb", {
+          x: c.x + dirX * 1.05,
+          z: c.z,
+          rotY: Math.atan2(-c.x, -c.z),
+          targetHeight: 0.85,
+        });
       });
 
-      // 2. Cute 3D Snowman near front-right entrance corner
-      const snowman = new THREE.Group();
-      snowman.position.set(4.5, 0, halfL - 1.5);
-      snowman.rotation.y = -0.6;
+      // 2. Real 3D Snowman with Top Hat & Sled near front-right entrance corner
+      this.placeGlbModel("/models/snowman-hat.glb", {
+        x: 4.45,
+        z: halfL - 1.65,
+        rotY: -2.4,
+        targetHeight: 1.75,
+      });
+      this.placeGlbModel("/models/sled.glb", {
+        x: -4.45,
+        z: halfL - 1.65,
+        rotY: 0.6,
+        targetHeight: 0.48,
+      });
 
-      const snowMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 })
-      );
-      const coalMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-      );
-      const carrotMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
-      );
-      const scarfMat = this.track(
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 })
-      );
+      // 3. Decorated Christmas Wreaths flanking Back & Front Banners
+      [-3.5, 3.5].forEach((wx) => {
+        this.placeGlbModel("/models/wreath-decorated.glb", {
+          x: wx,
+          y: height - 1.5,
+          z: -halfL + 0.12,
+          targetHeight: 0.85,
+        });
+        this.placeGlbModel("/models/wreath-decorated.glb", {
+          x: wx,
+          y: 2.35,
+          z: halfL - 0.12,
+          rotY: Math.PI,
+          targetHeight: 0.85,
+        });
+      });
 
-      const sBot = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.45, 18, 16)), snowMat);
-      sBot.position.y = 0.42;
-      const sMid = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.33, 18, 16)), snowMat);
-      sMid.position.y = 1.04;
-      const sHead = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.24, 18, 16)), snowMat);
-      sHead.position.y = 1.52;
-
-      const scarf = new THREE.Mesh(this.track(new THREE.TorusGeometry(0.23, 0.055, 10, 24)), scarfMat);
-      scarf.rotation.x = Math.PI / 2;
-      scarf.position.y = 1.32;
-
-      const nose = new THREE.Mesh(this.track(new THREE.ConeGeometry(0.04, 0.22, 10)), carrotMat);
-      nose.rotation.x = Math.PI / 2;
-      nose.position.set(0, 1.52, 0.28);
-
-      const eyeGeo = this.track(new THREE.SphereGeometry(0.028, 8, 8));
-      const eyeL = new THREE.Mesh(eyeGeo, coalMat);
-      eyeL.position.set(-0.08, 1.58, 0.21);
-      const eyeR = new THREE.Mesh(eyeGeo, coalMat);
-      eyeR.position.set(0.08, 1.58, 0.21);
-
-      const brim = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 16)), coalMat);
-      brim.position.y = 1.72;
-      const crown = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 16)), coalMat);
-      crown.position.y = 1.86;
-
-      snowman.add(sBot, sMid, sHead, scarf, nose, eyeL, eyeR, brim, crown);
-      this.roomGroup.add(snowman);
-
-      // 3. Warm fairy-light orbs along upper wall trim
+      // 4. Warm fairy-light orbs along upper wall trim
       const fairyGeo = this.track(new THREE.SphereGeometry(0.06, 8, 8));
       const fairyMat = this.track(new THREE.MeshBasicMaterial({ color: 0xfde047 }));
       for (let fz = -halfL + 2; fz <= halfL - 2; fz += 2.8) {
@@ -1830,11 +1756,20 @@ export class GalleryEngine {
       }
     }
 
-    // Seasonal corner trees / props push-out collision
-    if (ROOM_THEMES[this.theme]?.category === "season") {
+    // Corner 3D models & seasonal props push-out collision
+    {
       const obstacles = [...this.layout.corners];
       if (this.theme === "season-winter") {
-        obstacles.push({ x: 4.5, z: this.layout.length / 2 - 1.5 });
+        obstacles.push(
+          { x: 4.45, z: this.layout.length / 2 - 1.65 },
+          { x: -4.45, z: this.layout.length / 2 - 1.65 }
+        );
+      } else if (this.theme === "season-summer") {
+        obstacles.push(
+          { x: -4.25, z: this.layout.length / 2 - 1.75 },
+          { x: 4.35, z: this.layout.length / 2 - 1.75 },
+          { x: 3.65, z: -this.layout.length / 2 + 1.35 }
+        );
       }
       const minDist = 1.15;
       for (const obs of obstacles) {
