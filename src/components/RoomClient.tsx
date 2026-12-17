@@ -16,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Trophy,
   X,
   Check,
   Copy,
@@ -57,6 +58,7 @@ export function RoomClient({
   );
   const [teacherOpen, setTeacherOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [catalogFilter, setCatalogFilter] = useState<ExhibitType | "all">("all");
 
   const [pose, setPose] = useState<VisitorPose>({ x: 0, z: 6, yaw: 0 });
@@ -161,6 +163,9 @@ export function RoomClient({
     setExhibits((prev) =>
       prev.map((e) => (e.id === exhibitId ? { ...e, likes: newLikes } : e))
     );
+    setSelectedExhibit((prev) =>
+      prev && prev.id === exhibitId ? { ...prev, likes: newLikes } : prev
+    );
   }
 
   function handleCommentAdded(exhibitId: string) {
@@ -182,6 +187,14 @@ export function RoomClient({
     return exhibits.filter((e) => e.type === catalogFilter);
   }, [exhibits, catalogFilter]);
 
+  const rankedExhibits = useMemo(() => {
+    return [...exhibits].sort(
+      (a, b) => b.likes - a.likes || b.commentsCount - a.commentsCount
+    );
+  }, [exhibits]);
+
+  const maxLikes = rankedExhibits.length > 0 ? Math.max(rankedExhibits[0].likes, 1) : 1;
+
   const currentTourExhibit =
     tourIdx >= 0 && tourIdx < exhibits.length ? exhibits[tourIdx] : null;
 
@@ -199,6 +212,7 @@ export function RoomClient({
           setAutoTour(false);
           setSelectedExhibit(ex);
         }}
+        onOpenLeaderboard={() => setLeaderboardOpen(true)}
         onPoseChange={setPose}
         onPointerLockChange={setPointerLocked}
         onZoomChange={setZoomPercent}
@@ -285,6 +299,15 @@ export function RoomClient({
           </div>
 
           <button
+            onClick={() => setLeaderboardOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-[#FFE565]/45 bg-[#08143A]/85 px-3 py-2 text-xs font-semibold text-[#FFE565] shadow-xl backdrop-blur-md hover:bg-[#0A2777]"
+            title="Bảng xếp hạng lượt thích"
+          >
+            <Trophy className="h-4 w-4 text-[#FFE565]" />
+            <span className="hidden sm:inline">Xếp hạng</span>
+          </button>
+
+          <button
             onClick={() => setCatalogOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 rounded-2xl border border-[#227CFF]/30 bg-[#08143A]/85 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-md hover:bg-[#0A2777]"
           >
@@ -353,7 +376,8 @@ export function RoomClient({
         !selectedExhibit &&
         !submitOpen &&
         !teacherOpen &&
-        !catalogOpen && (
+        !catalogOpen &&
+        !leaderboardOpen && (
           <TouchController onMove={handleTouchMove} onTurn={handleTouchTurn} />
         )}
 
@@ -557,6 +581,142 @@ export function RoomClient({
       )}
 
       {/* Modals */}
+      {leaderboardOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#08143A]/75 p-4 backdrop-blur-sm"
+          onClick={() => setLeaderboardOpen(false)}
+        >
+          <div
+            className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#227CFF]/35 bg-[#08143A] text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#0A2777] via-[#08143A] to-[#0A2777] px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFE565]/20 text-[#FFE565] ring-1 ring-[#FFE565]/40">
+                  <Trophy className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-white">
+                    Bảng Xếp Hạng Lượt Thích
+                  </h2>
+                  <p className="text-xs text-[#C2F5FF]/80">
+                    {room.title} • {exhibits.length} tác phẩm đang trưng bày
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setLeaderboardOpen(false)}
+                className="rounded-xl p-1.5 text-[#C2F5FF]/80 hover:bg-white/10 hover:text-white"
+                aria-label="Đóng bảng xếp hạng"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+              {rankedExhibits.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#227CFF]/35 bg-white/5 px-6 py-10 text-center">
+                  <Trophy className="mx-auto mb-2.5 h-8 w-8 text-[#FFE565]/70" />
+                  <p className="font-display text-sm font-bold text-white">
+                    Chưa có tác phẩm nào trong phòng
+                  </p>
+                  <p className="mt-1 text-xs text-[#C2F5FF]/75">
+                    Hãy nộp bài đầu tiên và bình chọn lượt thích để xuất hiện trên bảng xếp hạng!
+                  </p>
+                </div>
+              ) : (
+                rankedExhibits.map((ex, idx) => {
+                  const meta = EXHIBIT_TYPE_META[ex.type];
+                  const rank = idx + 1;
+                  const pct = Math.max(
+                    ex.likes > 0 ? Math.round((ex.likes / maxLikes) * 100) : 0,
+                    ex.likes > 0 ? 8 : 0
+                  );
+                  const medalClass =
+                    rank === 1
+                      ? "bg-[#FFE565] text-[#08143A] ring-2 ring-[#FFE565]/50"
+                      : rank === 2
+                        ? "bg-[#DEFEFF] text-[#08143A] ring-2 ring-[#DEFEFF]/40"
+                        : rank === 3
+                          ? "bg-[#FFBD78] text-[#08143A] ring-2 ring-[#FFBD78]/40"
+                          : "bg-white/10 text-[#C2F5FF]";
+
+                  return (
+                    <div
+                      key={ex.id}
+                      className="rounded-2xl border border-[#227CFF]/25 bg-white/5 p-3.5 transition hover:border-[#227CFF]/55 hover:bg-white/[0.08]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold ${medalClass}`}
+                          >
+                            {rank}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
+                              >
+                                {meta.shortLabel}
+                              </span>
+                              <span className="truncate text-xs text-[#C2F5FF]">
+                                {ex.studentName}
+                                {ex.studentClass ? ` (${ex.studentClass})` : ""}
+                              </span>
+                            </div>
+                            <h3 className="mt-1 truncate font-display text-sm font-bold text-white">
+                              {ex.title}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-200">
+                          <Heart className="h-3.5 w-3.5 fill-rose-400 text-rose-400" />
+                          <span>{ex.likes}</span>
+                        </div>
+                      </div>
+
+                      {/* Progress bar relative to top rank */}
+                      <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#227CFF] via-[#08DEAA] to-[#FFE565] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        <button
+                          onClick={() => {
+                            galleryRef.current?.focusExhibit(ex.id);
+                            setLeaderboardOpen(false);
+                          }}
+                          className="flex-1 rounded-xl border border-[#227CFF]/40 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#DEFEFF] hover:bg-white/10"
+                        >
+                          Đi tới vị trí 3D
+                        </button>
+                        <button
+                          onClick={() => {
+                            galleryRef.current?.focusExhibit(ex.id);
+                            setSelectedExhibit(ex);
+                            setLeaderboardOpen(false);
+                          }}
+                          className="flex-1 rounded-xl bg-[#227CFF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#08DEAA] hover:text-[#08143A]"
+                        >
+                          Mở xem ngay
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <SubmitExhibitModal
         open={submitOpen}
         roomCode={room.code}

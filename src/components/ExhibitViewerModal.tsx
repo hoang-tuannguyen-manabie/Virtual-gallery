@@ -18,6 +18,17 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { EXHIBIT_TYPE_META, Exhibit, ExhibitComment } from "@/lib/types";
+import { resolveEmbedUrl } from "@/lib/embed-url";
+
+interface EmbedCheckResult {
+  embeddable: boolean;
+  reason?: string;
+  finalUrl: string;
+  title?: string;
+  description?: string;
+  image?: string;
+  isCanvaSite: boolean;
+}
 
 interface ExhibitViewerModalProps {
   exhibit: Exhibit | null;
@@ -75,7 +86,15 @@ function ExhibitViewerBody({
   const [message, setMessage] = useState("");
   const [sendingComment, setSendingComment] = useState(false);
 
+  const [embedCheck, setEmbedCheck] = useState<EmbedCheckResult | null>(null);
+  const [forceIframe, setForceIframe] = useState(false);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const resolvedWeb =
+    exhibit.type === "web-link"
+      ? resolveEmbedUrl(exhibit.externalUrl ?? "")
+      : null;
 
   useEffect(() => {
     let active = true;
@@ -96,11 +115,37 @@ function ExhibitViewerBody({
     };
   }, [exhibit.id, roomCode]);
 
+  useEffect(() => {
+    if (exhibit.type !== "web-link" || !resolvedWeb?.embedUrl) return;
+    let active = true;
+    fetch(`/api/embed-check?url=${encodeURIComponent(resolvedWeb.embedUrl)}`)
+      .then((r) => r.json())
+      .then((data: EmbedCheckResult) => {
+        if (active && typeof data.embeddable === "boolean") {
+          setEmbedCheck(data);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [exhibit.id, exhibit.type, resolvedWeb?.embedUrl]);
+
   const isWeb = exhibit.type !== "digital-art";
   const webSrc =
     exhibit.type === "web-link"
-      ? exhibit.externalUrl ?? ""
+      ? resolvedWeb?.embedUrl ?? ""
       : `/api/sites/${exhibit.id}/${exhibit.entryFile ?? "index.html"}`;
+  const openExternalUrl =
+    exhibit.type === "web-link"
+      ? resolvedWeb?.openUrl ?? webSrc
+      : webSrc;
+  const showBlockedFallback =
+    exhibit.type === "web-link" &&
+    embedCheck !== null &&
+    !embedCheck.embeddable &&
+    !forceIframe;
 
   const meta = EXHIBIT_TYPE_META[exhibit.type];
 
@@ -242,7 +287,7 @@ function ExhibitViewerBody({
                     <Maximize2 className="h-4 w-4" />
                   </button>
                   <a
-                    href={webSrc}
+                    href={openExternalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg bg-[#227CFF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#08DEAA] hover:text-[#08143A]"
@@ -322,30 +367,111 @@ function ExhibitViewerBody({
           {/* Stage content */}
           <div className="relative flex flex-1 items-center justify-center overflow-auto p-3">
             {isWeb ? (
-              <div className="flex h-full w-full flex-col items-center justify-center">
-                <iframe
-                  key={`${exhibit.id}-${reloadSeed}`}
-                  src={webSrc}
-                  title={exhibit.title}
-                  sandbox="allow-scripts allow-forms allow-pointer-lock allow-modals allow-popups"
-                  style={{ width: iframeMaxWidth }}
-                  className="h-full max-w-full rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-200"
-                />
-                {exhibit.type === "web-link" && (
-                  <p className="mt-2 text-center text-[11px] text-slate-400">
-                    Lưu ý: Nếu trang ngoài chặn nhúng trực tiếp (X-Frame-Options), hãy bấm{" "}
-                    <a
-                      href={webSrc}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-amber-300 underline"
-                    >
-                      Mở tab mới
-                    </a>{" "}
-                    để xem đầy đủ.
-                  </p>
-                )}
-              </div>
+              showBlockedFallback ? (
+                <div className="flex h-full w-full items-center justify-center p-2 sm:p-6">
+                  <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-[#C2F5FF]/35 bg-white text-[#08143A] shadow-2xl">
+                    {(embedCheck?.image || exhibit.thumbnailUrl) && (
+                      <div className="relative h-48 w-full overflow-hidden bg-[#DEFEFF]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={embedCheck?.image || exhibit.thumbnailUrl}
+                          alt={embedCheck?.title || exhibit.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-4 p-6">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-[#DEFEFF] px-3 py-1 text-[11px] font-bold text-[#0A2777]">
+                          {embedCheck?.isCanvaSite || resolvedWeb?.isCanvaSite
+                            ? "Canva Website"
+                            : "Website ngoài"}
+                        </span>
+                        <span className="truncate text-xs text-[#78787A]">
+                          {openExternalUrl}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-[#08143A]">
+                          {embedCheck?.title || exhibit.title}
+                        </h3>
+                        {(embedCheck?.description || exhibit.description) && (
+                          <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-[#78787A]">
+                            {embedCheck?.description || exhibit.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="rounded-2xl border border-[#FFE565] bg-[#FFFEE6] p-3.5 text-xs leading-relaxed text-[#3E3000]">
+                        {embedCheck?.isCanvaSite || resolvedWeb?.isCanvaSite ? (
+                          <>
+                            <strong>Lưu ý từ Canva:</strong> Trang web xuất bản dạng{" "}
+                            <code className="rounded bg-white px-1 font-semibold">*.my.canva.site</code>{" "}
+                            bị Canva chặn hiển thị trực tiếp trong khung nhúng (chính sách bảo mật trình duyệt). Bạn có thể bấm nút bên dưới để mở xem trực tiếp, hoặc lấy link{" "}
+                            <strong>Chia sẻ → Khác → Nhúng (Embed)</strong>{" "}
+                            (<code className="rounded bg-white px-1 font-semibold">canva.com/design/.../view?embed</code>) để chạy ngay trong phòng 3D.
+                          </>
+                        ) : (
+                          <>
+                            Trang web này bật chính sách bảo mật chặn nhúng trong iframe (X-Frame-Options / CSP). Hãy bấm nút bên dưới để trải nghiệm đầy đủ trong tab mới.
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <a
+                          href={openExternalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#227CFF] px-5 py-3 text-sm font-bold text-white shadow-md shadow-[#227CFF]/25 transition hover:bg-[#0A2777]"
+                        >
+                          Mở Website trong tab mới
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setForceIframe(true)}
+                          className="rounded-2xl border border-[#E5E5E5] px-4 py-3 text-xs font-semibold text-[#78787A] transition hover:border-[#227CFF] hover:text-[#0A2777]"
+                        >
+                          Thử nhúng iframe
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center">
+                  <iframe
+                    key={`${exhibit.id}-${reloadSeed}`}
+                    src={webSrc}
+                    title={exhibit.title}
+                    sandbox={
+                      exhibit.type === "web-link"
+                        ? "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-modals allow-popups allow-popups-to-escape-sandbox allow-presentation"
+                        : "allow-scripts allow-forms allow-pointer-lock allow-modals allow-popups"
+                    }
+                    allow="fullscreen; autoplay"
+                    style={{ width: iframeMaxWidth }}
+                    className="h-full max-w-full rounded-xl border border-white/15 bg-white shadow-2xl transition-all duration-200"
+                  />
+                  {exhibit.type === "web-link" && (
+                    <p className="mt-2 text-center text-[11px] text-[#C2F5FF]/75">
+                      Nếu trang không hiển thị do chặn nhúng, hãy bấm{" "}
+                      <a
+                        href={openExternalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#FFE565] underline"
+                      >
+                        Mở tab mới
+                      </a>{" "}
+                      để xem đầy đủ.
+                    </p>
+                  )}
+                </div>
+              )
             ) : (
               <div className="flex h-full w-full items-center justify-center overflow-auto">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

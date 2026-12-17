@@ -33,6 +33,7 @@ interface Gallery3DProps {
   theme: RoomTheme;
   exhibits: Exhibit[];
   onSelectExhibit: (exhibit: Exhibit) => void;
+  onOpenLeaderboard?: () => void;
   onPoseChange?: (pose: VisitorPose) => void;
   onPointerLockChange?: (locked: boolean) => void;
   onZoomChange?: (zoomPercent: number) => void;
@@ -47,6 +48,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
       theme,
       exhibits,
       onSelectExhibit,
+      onOpenLeaderboard,
       onPoseChange,
       onPointerLockChange,
       onZoomChange,
@@ -59,12 +61,14 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
 
     const callbacksRef = useRef({
       onSelectExhibit,
+      onOpenLeaderboard,
       onPoseChange,
       onPointerLockChange,
       onZoomChange,
     });
     callbacksRef.current = {
       onSelectExhibit,
+      onOpenLeaderboard,
       onPoseChange,
       onPointerLockChange,
       onZoomChange,
@@ -85,6 +89,7 @@ export const Gallery3D = forwardRef<Gallery3DHandle, Gallery3DProps>(
         },
         {
           onSelectExhibit: (ex) => callbacksRef.current.onSelectExhibit(ex),
+          onOpenLeaderboard: () => callbacksRef.current.onOpenLeaderboard?.(),
           onHoverExhibit: (info) => setHoverInfo(info),
           onPoseChange: (pose) => callbacksRef.current.onPoseChange?.(pose),
           onPointerLockChange: (locked) =>

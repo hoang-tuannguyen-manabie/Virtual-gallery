@@ -61,10 +61,10 @@ export function computeHallLayout(exhibits: Exhibit[]): HallDimensions {
   for (let i = 0; i < count; i++) {
     const exhibit = exhibits[i];
 
-    // Put the last `backCount` exhibits on the back focal wall
+    // Put the last `backCount` exhibits flanking the center Leaderboard on the back wall
     if (i >= count - backCount) {
       const backIdx = i - (count - backCount);
-      const bx = backCount === 1 ? 0 : backIdx === 0 ? -2.7 : 2.7;
+      const bx = backCount === 1 ? -3.45 : backIdx === 0 ? -3.45 : 3.45;
       const bz = -halfL + wallOffset;
       placements.push({
         exhibit,

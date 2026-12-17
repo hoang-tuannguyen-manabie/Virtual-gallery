@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Exhibit, ExhibitType } from "@/lib/types";
+import { extractUrlFromInput, resolveEmbedUrl } from "@/lib/embed-url";
 
 interface SubmitExhibitModalProps {
   open: boolean;
@@ -205,7 +206,8 @@ export function SubmitExhibitModal({
       fd.append("description", description);
 
       if (type === "web-link") {
-        fd.append("externalUrl", externalUrl);
+        const cleanedUrl = extractUrlFromInput(externalUrl);
+        fd.append("externalUrl", cleanedUrl);
       } else {
         if (!file) {
           setError("Vui lòng chọn tệp tác phẩm để tải lên.");
@@ -368,16 +370,35 @@ export function SubmitExhibitModal({
             {type === "web-link" ? (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#08143A]">
-                  Đường dẫn trang web (URL) *
+                  Đường dẫn trang web (URL hoặc mã nhúng Canva) *
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   required
                   value={externalUrl}
-                  onChange={(e) => setExternalUrl(e.target.value)}
-                  placeholder="https://my-project.vercel.app"
+                  onChange={(e) => setExternalUrl(extractUrlFromInput(e.target.value))}
+                  placeholder="https://my-project.vercel.app hoặc link Canva..."
                   className="w-full rounded-xl border-2 border-[#E5E5E5] bg-[#F9F9F9] px-3.5 py-2 text-sm text-[#08143A] placeholder-[#78787A] focus:border-[#227CFF] focus:bg-white focus:outline-none"
                 />
+                {(() => {
+                  if (!externalUrl.trim()) return null;
+                  const info = resolveEmbedUrl(externalUrl);
+                  if (info.isCanvaSite) {
+                    return (
+                      <p className="mt-1.5 rounded-xl border border-[#C2F5FF] bg-[#DEFEFF]/60 px-3 py-2 text-[11px] leading-relaxed text-[#0A2777]">
+                        <strong>Mẹo Canva Website:</strong> Tên miền <code className="font-semibold">my.canva.site</code> chặn nhúng iframe nên khi xem sẽ hiện thẻ xem trước + nút mở tab mới. Để chạy trực tiếp trong khung 3D, hãy chọn <strong>Chia sẻ → Nhúng</strong> trên Canva và dán link/mã <code className="font-semibold">canva.com/design/.../view?embed</code>.
+                      </p>
+                    );
+                  }
+                  if (info.isCanvaDesign) {
+                    return (
+                      <p className="mt-1.5 rounded-xl border border-[#C6F7E8] bg-[#E6FFF8] px-3 py-2 text-[11px] font-medium text-[#04422F]">
+                        Đã nhận diện liên kết thiết kế Canva — hệ thống tự động chuyển sang chế độ nhúng trực tiếp!
+                      </p>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             ) : (
               <div>

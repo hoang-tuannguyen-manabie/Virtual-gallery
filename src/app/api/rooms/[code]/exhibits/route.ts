@@ -7,6 +7,7 @@ import {
 import { putBytes } from "@/lib/storage";
 import { Exhibit, ExhibitType } from "@/lib/types";
 import { getExtension, unpackWebZip } from "@/lib/zip-handler";
+import { extractUrlFromInput } from "@/lib/embed-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,7 +102,7 @@ export async function POST(
     };
 
     if (type === "web-link") {
-      const validUrl = validateHttpUrl(externalUrlRaw);
+      const validUrl = validateHttpUrl(extractUrlFromInput(externalUrlRaw));
       if (!validUrl) {
         return NextResponse.json(
           { error: "Liên kết trang web phải bắt đầu bằng http:// hoặc https://." },

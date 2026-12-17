@@ -5,6 +5,7 @@ import {
   createBannerTexture,
   createFloorSignalDecalTexture,
   createFloorTexture,
+  createLeaderboardTexture,
   createMascotTagTexture,
   createParticleTexture,
   createPlaqueTexture,
@@ -27,6 +28,7 @@ export interface HoverExhibitInfo {
 
 export interface GalleryEngineCallbacks {
   onSelectExhibit: (exhibit: Exhibit) => void;
+  onOpenLeaderboard?: () => void;
   onHoverExhibit?: (info: HoverExhibitInfo | null) => void;
   onPoseChange?: (pose: VisitorPose) => void;
   onPointerLockChange?: (locked: boolean) => void;
@@ -43,6 +45,7 @@ interface ExhibitMeshEntry {
   group: THREE.Group;
   hitMesh: THREE.Mesh;
   glowMesh: THREE.Mesh;
+  plaqueMesh: THREE.Mesh;
 }
 
 interface MascotAnimEntry {
@@ -163,6 +166,9 @@ export class GalleryEngine {
   private seasonalParticles: SeasonalParticleSystem | null = null;
   private swayObjects: { obj: THREE.Object3D; phase: number; amp: number }[] = [];
   private hitMeshes: THREE.Object3D[] = [];
+  private leaderboardMeshes: THREE.Mesh[] = [];
+  private leaderboardTexture: THREE.CanvasTexture | null = null;
+  private hoveredLeaderboard = false;
   private sceneVersion = 0;
   private floorMesh: THREE.Mesh | null = null;
   private targetRing: THREE.Mesh | null = null;
@@ -308,7 +314,43 @@ export class GalleryEngine {
   }
 
   public setExhibits(exhibits: Exhibit[]): void {
+    const sameIds =
+      exhibits.length === this.exhibits.length &&
+      exhibits.length === this.exhibitEntries.length &&
+      exhibits.every((ex, idx) => ex.id === this.exhibitEntries[idx]?.exhibit.id);
+
     this.exhibits = exhibits;
+
+    if (sameIds && this.leaderboardMeshes.length > 0) {
+      // Live-update leaderboard board & wall plaques without rebuilding the 3D hall
+      const newLbTex = createLeaderboardTexture(this.exhibits, this.theme);
+      this.leaderboardTexture?.dispose();
+      this.leaderboardTexture = newLbTex;
+      for (const lbMesh of this.leaderboardMeshes) {
+        const mat = lbMesh.material as THREE.MeshBasicMaterial;
+        mat.map = newLbTex;
+        mat.needsUpdate = true;
+      }
+
+      for (let i = 0; i < exhibits.length; i++) {
+        const nextEx = exhibits[i];
+        const entry = this.exhibitEntries[i];
+        const prevEx = entry.exhibit;
+        if (
+          prevEx.likes !== nextEx.likes ||
+          prevEx.commentsCount !== nextEx.commentsCount ||
+          prevEx.title !== nextEx.title ||
+          prevEx.studentName !== nextEx.studentName
+        ) {
+          const plaqueMat = entry.plaqueMesh.material as THREE.MeshBasicMaterial;
+          plaqueMat.map = this.track(createPlaqueTexture(nextEx, this.theme));
+          plaqueMat.needsUpdate = true;
+        }
+        entry.exhibit = nextEx;
+      }
+      return;
+    }
+
     this.layout = computeHallLayout(this.exhibits);
     this.rebuildScene();
   }
@@ -393,6 +435,10 @@ export class GalleryEngine {
     this.seasonalParticles = null;
     this.swayObjects = [];
     this.hitMeshes = [];
+    this.leaderboardMeshes = [];
+    this.leaderboardTexture?.dispose();
+    this.leaderboardTexture = null;
+    this.hoveredLeaderboard = false;
     this.floorMesh = null;
 
     const { width, length, height, placements, benches } = this.layout;
@@ -684,9 +730,43 @@ export class GalleryEngine {
     this.roomGroup.add(backBanner);
 
     const frontBanner = new THREE.Mesh(bannerGeo, bannerMat);
-    frontBanner.position.set(0, 2.75, halfL - 0.04);
+    frontBanner.position.set(0, height - 1.1, halfL - 0.04);
     frontBanner.rotation.y = Math.PI;
     this.roomGroup.add(frontBanner);
+
+    // 3D Likes Leaderboard mounted directly below both Room Info Banners
+    this.leaderboardTexture = createLeaderboardTexture(this.exhibits, this.theme);
+    const lbFrameGeo = this.track(new THREE.BoxGeometry(3.4, 2.18, 0.06));
+    const lbFrameMat = this.track(
+      this.theme === "cyberpunk"
+        ? new THREE.MeshBasicMaterial({ color: 0x227cff })
+        : new THREE.MeshStandardMaterial({
+            color: trimColor,
+            roughness: 0.35,
+            metalness: 0.28,
+          })
+    );
+    const lbPlaneGeo = this.track(new THREE.PlaneGeometry(3.25, 2.03));
+    const lbPlaneMat = this.track(
+      new THREE.MeshBasicMaterial({ map: this.leaderboardTexture })
+    );
+
+    const backLbFrame = new THREE.Mesh(lbFrameGeo, lbFrameMat);
+    backLbFrame.position.set(0, 2.38, -halfL + 0.03);
+    const backLbPlane = new THREE.Mesh(lbPlaneGeo, lbPlaneMat);
+    backLbPlane.position.set(0, 2.38, -halfL + 0.065);
+    backLbPlane.userData = { isLeaderboard: true };
+
+    const frontLbFrame = new THREE.Mesh(lbFrameGeo, lbFrameMat);
+    frontLbFrame.position.set(0, 2.38, halfL - 0.03);
+    const frontLbPlane = new THREE.Mesh(lbPlaneGeo, lbPlaneMat);
+    frontLbPlane.position.set(0, 2.38, halfL - 0.065);
+    frontLbPlane.rotation.y = Math.PI;
+    frontLbPlane.userData = { isLeaderboard: true };
+
+    this.roomGroup.add(backLbFrame, backLbPlane, frontLbFrame, frontLbPlane);
+    this.leaderboardMeshes.push(backLbPlane, frontLbPlane);
+    this.hitMeshes.push(backLbPlane, frontLbPlane);
 
     // Central Museum Benches (real 3D GLB models)
     for (const b of benches) {
@@ -1501,6 +1581,7 @@ export class GalleryEngine {
       group,
       hitMesh: artPlane,
       glowMesh,
+      plaqueMesh: plaque,
     });
   }
 
@@ -1687,7 +1768,12 @@ export class GalleryEngine {
 
     const artHits = this.raycaster.intersectObjects(this.hitMeshes, false);
     if (artHits.length > 0) {
-      const id = artHits[0].object.userData?.exhibitId as string | undefined;
+      const hitObj = artHits[0].object;
+      if (hitObj.userData?.isLeaderboard) {
+        this.callbacks.onOpenLeaderboard?.();
+        return;
+      }
+      const id = hitObj.userData?.exhibitId as string | undefined;
       if (id) {
         const entry = this.exhibitEntries.find((en) => en.exhibit.id === id);
         if (entry) {
@@ -1790,14 +1876,15 @@ export class GalleryEngine {
     }
 
     const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
-    const hitId =
-      hits.length > 0
-        ? (hits[0].object.userData?.exhibitId as string | undefined) ?? null
-        : null;
+    const firstHit = hits.length > 0 ? hits[0].object : null;
+    const hitId = (firstHit?.userData?.exhibitId as string | undefined) ?? null;
+    const hitLeaderboard = Boolean(firstHit?.userData?.isLeaderboard);
 
-    if (hitId !== this.hoveredId) {
+    if (hitId !== this.hoveredId || hitLeaderboard !== this.hoveredLeaderboard) {
       this.hoveredId = hitId;
-      this.renderer.domElement.style.cursor = hitId ? "pointer" : "grab";
+      this.hoveredLeaderboard = hitLeaderboard;
+      this.renderer.domElement.style.cursor =
+        hitId || hitLeaderboard ? "pointer" : "grab";
     }
 
     for (const entry of this.exhibitEntries) {
@@ -2012,6 +2099,8 @@ export class GalleryEngine {
     cancelAnimationFrame(this.animFrameId);
     this.resizeObserver.disconnect();
     this.unbindEvents();
+    this.leaderboardTexture?.dispose();
+    this.leaderboardTexture = null;
     this.disposeTracked();
     if (this.targetRing) {
       this.targetRing.geometry.dispose();

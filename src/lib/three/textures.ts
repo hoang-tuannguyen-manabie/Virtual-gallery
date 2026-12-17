@@ -1163,3 +1163,226 @@ export function createBannerTexture(
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createLeaderboardTexture(
+  exhibits: Exhibit[],
+  theme: RoomTheme
+): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 640;
+  const ctx = canvas.getContext("2d")!;
+
+  const isLightTheme =
+    theme === "manabie-signal" ||
+    theme === "manabie-spark" ||
+    theme === "manabie-groves" ||
+    theme === "season-summer" ||
+    theme === "season-autumn" ||
+    theme === "season-winter" ||
+    theme === "modern";
+
+  // Palette per theme
+  const bg =
+    theme === "season-spring"
+      ? "#7f1d1d"
+      : theme === "season-summer"
+        ? "#f0f9ff"
+        : theme === "season-autumn"
+          ? "#fff7ed"
+          : theme === "season-winter"
+            ? "#f0f9ff"
+            : theme === "manabie-spark"
+              ? "#fffee6"
+              : theme === "manabie-groves"
+                ? "#e6fff8"
+                : theme === "manabie-signal"
+                  ? "#ffffff"
+                  : theme === "modern"
+                    ? "#f8fafc"
+                    : theme === "classic"
+                      ? "#06231f"
+                      : "#08143a";
+
+  const border =
+    theme === "season-spring"
+      ? "#facc15"
+      : theme === "season-summer"
+        ? "#0ea5e9"
+        : theme === "season-autumn"
+          ? "#ea580c"
+          : theme === "season-winter"
+            ? "#0284c7"
+            : theme === "manabie-groves"
+              ? "#08deaa"
+              : theme === "manabie-spark"
+                ? "#ffe565"
+                : theme === "classic"
+                  ? "#ffe565"
+                  : "#227cff";
+
+  const headerBg =
+    theme === "season-spring"
+      ? "#991b1b"
+      : theme === "season-summer"
+        ? "#0284c7"
+        : theme === "season-autumn"
+          ? "#9a3412"
+          : theme === "season-winter"
+            ? "#0f2942"
+            : isLightTheme
+              ? "#0a2777"
+              : "#0f2454";
+
+  const rowBg = isLightTheme ? "#ffffff" : "rgba(255, 255, 255, 0.08)";
+  const rowBorder = isLightTheme ? "#e2e8f0" : "rgba(255, 255, 255, 0.14)";
+  const primaryText = isLightTheme ? "#08143a" : "#ffffff";
+  const subText = isLightTheme ? "#64748b" : "#cbd5e1";
+  const barTrack = isLightTheme ? "#e2e8f0" : "rgba(255, 255, 255, 0.14)";
+  const barFill =
+    theme === "season-spring"
+      ? "#facc15"
+      : theme === "season-summer"
+        ? "#0ea5e9"
+        : theme === "season-autumn"
+          ? "#ea580c"
+          : theme === "season-winter"
+            ? "#38bdf8"
+            : "#08deaa";
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Outer border
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 1014, 630);
+
+  // Header Bar
+  ctx.fillStyle = headerBg;
+  ctx.fillRect(10, 10, 1004, 88);
+
+  ctx.fillStyle = "#ffe565";
+  ctx.font = "700 30px Cabin, sans-serif";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText("🏆  BẢNG XẾP HẠNG LƯỢT THÍCH", 38, 55);
+
+  const totalLikes = exhibits.reduce((sum, e) => sum + (e.likes ?? 0), 0);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(780, 31, 206, 46, 23);
+  ctx.fill();
+  ctx.fillStyle = "#e11d48";
+  ctx.font = "700 22px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`♥ ${totalLikes} lượt thích`, 883, 55);
+
+  const ranked = [...exhibits]
+    .sort((a, b) => {
+      if ((b.likes ?? 0) !== (a.likes ?? 0)) return (b.likes ?? 0) - (a.likes ?? 0);
+      if ((b.commentsCount ?? 0) !== (a.commentsCount ?? 0)) {
+        return (b.commentsCount ?? 0) - (a.commentsCount ?? 0);
+      }
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    })
+    .slice(0, 5);
+
+  if (ranked.length === 0) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = primaryText;
+    ctx.font = "700 30px Cabin, sans-serif";
+    ctx.fillText("Chưa có tác phẩm nào trong phòng", 512, 300);
+    ctx.fillStyle = subText;
+    ctx.font = "500 22px sans-serif";
+    ctx.fillText("Hãy nộp bài và bình chọn yêu thích để lên bảng vàng!", 512, 355);
+  } else {
+    const maxLikes = Math.max(1, ranked[0]?.likes ?? 0);
+    const startY = 122;
+    const rowH = 84;
+    const gap = 12;
+
+    ranked.forEach((ex, idx) => {
+      const y = startY + idx * (rowH + gap);
+
+      ctx.fillStyle = rowBg;
+      ctx.beginPath();
+      ctx.roundRect(32, y, 960, rowH, 16);
+      ctx.fill();
+      ctx.strokeStyle = rowBorder;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Rank Medal Badge
+      const medalBg =
+        idx === 0
+          ? "#facc15"
+          : idx === 1
+            ? "#cbd5e1"
+            : idx === 2
+              ? "#fb923c"
+              : "#227cff";
+      const medalFg = idx <= 2 ? "#08143a" : "#ffffff";
+      ctx.fillStyle = medalBg;
+      ctx.beginPath();
+      ctx.arc(76, y + rowH / 2, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = medalFg;
+      ctx.font = "700 22px Cabin, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${idx + 1}`, 76, y + rowH / 2 + 1);
+
+      // Title + Student
+      ctx.textAlign = "left";
+      ctx.fillStyle = primaryText;
+      ctx.font = "700 24px Cabin, sans-serif";
+      const titleLines = wrapText(ctx, ex.title, 480, 1);
+      ctx.fillText(titleLines[0] ?? ex.title, 118, y + 30);
+
+      ctx.fillStyle = subText;
+      ctx.font = "500 18px sans-serif";
+      const sub = `${ex.studentName} • ${ex.studentClass}`;
+      const subLines = wrapText(ctx, sub, 420, 1);
+      ctx.fillText(subLines[0] ?? sub, 118, y + 60);
+
+      // Progress Bar
+      const barX = 605;
+      const barY = y + 36;
+      const barW = 210;
+      const barH = 12;
+      ctx.fillStyle = barTrack;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, barH, 6);
+      ctx.fill();
+
+      const ratio = (ex.likes ?? 0) / maxLikes;
+      const fillW = Math.max(ex.likes > 0 ? 14 : 0, Math.round(barW * ratio));
+      if (fillW > 0) {
+        ctx.fillStyle = idx === 0 ? "#facc15" : barFill;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, fillW, barH, 6);
+        ctx.fill();
+      }
+
+      // Like count pill
+      ctx.fillStyle = isLightTheme ? "#ffe4e6" : "rgba(244, 63, 94, 0.22)";
+      ctx.beginPath();
+      ctx.roundRect(838, y + 21, 130, 42, 21);
+      ctx.fill();
+      ctx.fillStyle = isLightTheme ? "#be123c" : "#fda4af";
+      ctx.font = "700 22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`♥ ${ex.likes ?? 0}`, 903, y + 43);
+    });
+  }
+
+  // Footer CTA hint
+  ctx.textAlign = "center";
+  ctx.fillStyle = subText;
+  ctx.font = "600 17px sans-serif";
+  ctx.fillText("Bấm vào bảng để mở Xếp hạng đầy đủ & bay tới tác phẩm", 512, 614);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
